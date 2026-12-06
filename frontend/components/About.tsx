@@ -83,9 +83,14 @@ export default function About() {
           </div>
         </div>
 
-        <p className="mt-12 border-t border-cream/10 pt-6 text-center text-xs text-cream/40">
-          © {new Date().getFullYear()} فك زنقة — جميع الحقوق محفوظة · صنع بحب للأغلبية في كل جامعات مصر 🇪🇬
-        </p>
+        <div className="mt-12 border-t border-cream/10 pt-6 text-center text-xs text-cream/40 space-y-1.5">
+          <p>
+            © {new Date().getFullYear()} فك زنقة — جميع الحقوق محفوظة · صنع بحب للأغلبية في كل جامعات مصر 🇪🇬
+          </p>
+          <p className="font-semibold tracking-wide text-cream/55" dir="ltr">
+            powered by systmix
+          </p>
+        </div>
       </div>
     </section>
   );
