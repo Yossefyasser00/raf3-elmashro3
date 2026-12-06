@@ -531,6 +531,27 @@ export class AdminService {
     ]);
   }
 
+  async deleteRequest(requestId: string) {
+    const req = await this.prisma.request.findUnique({
+      where: { id: requestId },
+      select: { id: true },
+    });
+    if (!req) {
+      throw new NotFoundException('Request not found');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const bookings = await tx.booking.findMany({
+        where: { requestId },
+        select: { id: true },
+      });
+      await this.cleanupBookingsTx(tx, bookings.map((b) => b.id));
+      await tx.request.delete({ where: { id: requestId } });
+    });
+
+    return { ok: true, id: requestId };
+  }
+
   // ------------------------------------------------------------
   // 4. USER DIRECTORY & PERMISSIONS
   // ------------------------------------------------------------

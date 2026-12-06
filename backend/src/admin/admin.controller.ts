@@ -139,6 +139,11 @@ export class AdminController {
     );
   }
 
+  @Delete('requests/:id')
+  deleteRequest(@Param('id') id: string) {
+    return this.adminService.deleteRequest(id);
+  }
+
   // ------------------------------------------------------------
   // Users & Permissions
   // ------------------------------------------------------------

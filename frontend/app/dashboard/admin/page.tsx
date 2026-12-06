@@ -1176,6 +1176,36 @@ export default function AdminDashboardPage() {
     }
   }
 
+  async function handleDeleteRequest(reqId: string) {
+    const reqItem = requests.find((r) => r.id === reqId);
+    if (
+      !confirm(
+        `هل أنت متأكد من حذف طلب "${reqItem?.subject || reqId}" نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`
+      )
+    ) {
+      return;
+    }
+    const token = localStorage.getItem("fz_token");
+    try {
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/admin/requests/${reqId}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.message ?? "تعذر حذف الطلب");
+      }
+      setRequests((prev) => prev.filter((r) => r.id !== reqId));
+      if (selectedReq?.id === reqId) setSelectedReq(null);
+      triggerToast(`🗑️ تم حذف الطلب نهائياً.`);
+    } catch (err: any) {
+      triggerToast(`⚠️ ${err.message || "حدث خطأ أثناء حذف الطلب"}`);
+    }
+  }
+
   // Session Payment Approvals
   async function handleApproveSessionPayment(requestId: string) {
     const token = localStorage.getItem("fz_token");
@@ -1937,6 +1967,14 @@ export default function AdminDashboardPage() {
                             className="rounded-xl border border-sand bg-cream/50 px-3 py-1.5 text-xs font-bold text-red-500 hover:bg-red-500 hover:text-white transition"
                           >
                             إلغاء
+                          </button>
+                          <button
+                            onClick={() => handleDeleteRequest(r.id)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white hover:bg-red-700 transition shadow-sm"
+                            title="حذف الطلب نهائياً"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            حذف
                           </button>
                         </div>
                       </div>
