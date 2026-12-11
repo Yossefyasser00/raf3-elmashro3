@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>فك زنقة — عرض توضيحي تفاعلي بالصوت (طالب & مدرس)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #FAF7F0;
+      --ink: #161B33;
+      --sand: #F1EADD;
+      --coral: #EE5A36;
+      --coral-dark: #D6491F;
+      --sun: #F6B93B;
+      --lilac: #7C6FE0;
+      --mint: #22A65E;
+      --white: #FFFFFF;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Tajawal', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0B0F19;
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .stage-bg {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(238, 90, 54, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(34, 166, 94, 0.18), transparent 45%),
+        radial-gradient(circle at 50% 50%, rgba(124, 111, 224, 0.12), transparent 60%),
+        #0B0F19;
+      z-index: 0;
+    }
+
+    .cinema-wrapper {
+      position: relative;
+      z-index: 1;
+      width: min(94vw, 1180px);
+      aspect-ratio: 16 / 9;
+      border-radius: 26px;
+      background: var(--cream);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-radius 0.3s ease, width 0.3s ease;
+    }
+
+    body.clean-mode .cinema-wrapper {
+      width: 100vw;
+      height: 100vh;
+      max-height: 100vh;
+      border-radius: 0;
+    }
+
+    /* Audio unlock overlay pill */
+    .audio-unlock-banner {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      background: linear-gradient(135deg, #EE5A36, #D6491F);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 999px;
+      padding: 9px 22px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 14px 35px rgba(238, 90, 54, 0.42);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: floatPulse 2s ease-in-out infinite;
+    }
+    .audio-unlock-banner.hidden { display: none; }
+    @keyframes floatPulse {
+      0%, 100% { transform: translateX(-50%) scale(1); }
+      50% { transform: translateX(-50%) scale(1.04); }
+    }
+
+    /* Fake Chrome Browser Top Bar */
+    .browser-bar {
+      height: 44px;
+      background: #F4EFE6;
+      border-bottom: 1px solid var(--sand);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      flex-shrink: 0;
+      direction: ltr;
+    }
+    .traffic-lights { display: flex; gap: 7px; align-items: center; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.red { background: #FF5F56; }
+    .dot.yellow { background: #FFBD2E; }
+    .dot.green { background: #27C93F; }
+
+    .address-bar {
+      background: #FFFFFF;
+      border: 1px solid var(--sand);
+      border-radius: 999px;
+      padding: 5px 18px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #4B5563;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 320px;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .address-lock { color: var(--mint); font-size: 11px; }
+    .browser-badge {
+      font-size: 11px;
+      font-weight: 800;
+      color: rgba(22, 27, 51, 0.55);
+      background: rgba(22, 27, 51, 0.06);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .viewport {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      background: var(--cream);
+    }
+
+    .scene-caption {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      background: rgba(22, 27, 51, 0.92);
+      backdrop-filter: blur(10px);
+      color: #FAF7F0;
+      padding: 9px 22px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255,255,255,0.12);
+      white-space: nowrap;
+      transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .caption-step {
+      background: var(--coral);
+      color: #fff;
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 900;
+    }
+    .caption-step.tutor { background: var(--mint); }
+    .caption-step.room { background: var(--lilac); }
+
+    .scene {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.985);
+      transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+    }
+    .scene.active { opacity: 1; pointer-events: auto; transform: scale(1); }
+
+    .site-header {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--sand);
+      padding: 12px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      color: #fff;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.12);
+    }
+    .brand-icon.coral { background: linear-gradient(135deg, #EE5A36, #D6491F); }
+    .brand-icon.mint { background: linear-gradient(135deg, #22A65E, #15803D); }
+    .brand-icon.lilac { background: linear-gradient(135deg, #7C6FE0, #4F46E5); }
+    .brand-title { font-size: 17px; font-weight: 900; color: var(--ink); }
+    .portal-tag { font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 8px; }
+    .portal-tag.coral { background: rgba(238, 90, 54, 0.14); color: var(--coral); }
+    .portal-tag.mint { background: rgba(34, 166, 94, 0.14); color: var(--mint); }
+    .portal-tag.lilac { background: rgba(124, 111, 224, 0.14); color: var(--lilac); }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: rgba(22, 27, 51, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+    .bell-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #EF4444;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0);
+      transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .bell-badge.show { opacity: 1; transform: scale(1); }
+    .bell-ringing { animation: bellShake 0.6s ease-in-out 2; background: rgba(238, 90, 54, 0.16) !important; }
+    @keyframes bellShake {
+      0%, 100% { transform: rotate(0); }
+      25% { transform: rotate(14deg); }
+      50% { transform: rotate(-12deg); }
+      75% { transform: rotate(8deg); }
+    }
+
+    .btn-pill {
+      padding: 7px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1px solid var(--sand);
+      background: #fff;
+      color: var(--ink);
+    }
+    .btn-pill.coral { background: var(--coral); color: #fff; border-color: var(--coral); }
+    .btn-pill.ink { background: var(--ink); color: var(--cream); border-color: var(--ink); }
+
+    /* SCENE 1 */
+    .hero-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 28px;
+      padding: 28px 42px;
+      align-items: center;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(238, 90, 54, 0.1);
+      border: 1px solid rgba(238, 90, 54, 0.28);
+      color: var(--coral);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      margin-bottom: 14px;
+    }
+    .hero-title { font-size: 46px; font-weight: 900; line-height: 1.15; color: var(--ink); margin-bottom: 12px; }
+    .hero-title span { color: var(--coral); }
+    .hero-desc {
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(22, 27, 51, 0.72);
+      line-height: 1.65;
+      margin-bottom: 20px;
+      max-width: 470px;
+    }
+    .search-box {
+      position: relative;
+      background: #fff;
+      border: 1.5px solid var(--sand);
+      border-radius: 24px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 14px 30px rgba(22, 27, 51, 0.06);
+      max-width: 490px;
+      transition: border-color 0.3s;
+    }
+    .search-box.focused { border-color: var(--coral); }
+    .search-input-text { flex: 1; font-size: 14px; font-weight: 700; color: var(--ink); min-height: 22px; }
+    .search-placeholder { color: rgba(22, 27, 51, 0.38); }
+    .typing-caret {
+      display: inline-block;
+      width: 2px;
+      height: 15px;
+      background: var(--coral);
+      vertical-align: middle;
+      margin-right: 2px;
+      animation: blinkCaret 0.7s infinite;
+    }
+    @keyframes blinkCaret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    .cta-btn {
+      background: var(--coral);
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .cta-btn.pressed { transform: scale(0.93); background: var(--coral-dark); }
+
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid var(--sand);
+      border-radius: 18px;
+      padding: 10px;
+      box-shadow: 0 18px 36px rgba(22, 27, 51, 0.12);
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: all 0.35s ease;
+      z-index: 15;
+    }
+    .search-dropdown.open { opacity: 1; transform: translateY(0); }
+    .dropdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .dropdown-row.hl { background: rgba(238, 90, 54, 0.1); color: var(--coral); }
+
+    .hero-visual {
+      position: relative;
+      background: #fff;
+      border: 1px solid var(--sand);
+      border-radius: 28px;
+      padding: 22px;
+      box-shadow: 0 20px 45px rgba(22, 27, 51, 0.08);
+    }
+    .mini-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+    .mini-card { background: var(--cream); border: 1px solid var(--sand); border-radius: 18px; padding: 14px; }
+
+    /* SCENE 2 */
+    .form-stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 18px 36px; }
+    .request-card {
+      width: 100%;
+      max-width: 820px;
+      background: #fff;
+      border: 1px solid var(--sand);
+      border-radius: 26px;
+      padding: 22px 26px;
+      box-shadow: 0 16px 40px rgba(22, 27, 51, 0.06);
+      position: relative;
+    }
+    .form-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    .field-box {
+      border: 1.5px solid var(--sand);
+      background: #fff;
+      border-radius: 16px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+      transition: border-color 0.25s, background 0.25s;
+    }
+    .field-box.active-field { border-color: var(--coral); background: rgba(238, 90, 54, 0.03); }
+    .field-label { font-size: 11px; font-weight: 800; color: rgba(22,27,51,0.6); margin-bottom: 5px; display: block; }
+    .pills-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .sub-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--sand);
+      font-size: 12px;
+      font-weight: 800;
+      background: #fff;
+      color: rgba(22,27,51,0.75);
+      transition: all 0.25s;
+    }
+    .sub-pill.selected {
+      background: var(--coral);
+      color: #fff;
+      border-color: var(--coral);
+      box-shadow: 0 6px 14px rgba(238, 90, 54, 0.28);
+    }
+    .form-bottom-row { display: grid; grid-template-columns: 1.4fr 0.8fr 0.8fr; gap: 12px; margin-bottom: 16px; }
+    .submit-wide {
+      width: 100%;
+      padding: 13px;
+      border-radius: 18px;
+      border: none;
+      background: var(--coral);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 900;
+      box-shadow: 0 10px 24px rgba(238, 90, 54, 0.28);
+      transition: transform 0.2s, background 0.2s;
+    }
+    .submit-wide.pressed { transform: scale(0.97); background: var(--coral-dark); }
+
+    /* DASHBOARDS */
+    .dash-body { flex: 1; display: grid; grid-template-columns: 235px 1fr; gap: 20px; padding: 20px 28px; overflow: hidden; }
+    .sidebar {
+      background: #fff;
+      border: 1px solid var(--sand);
+      border-radius: 24px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      height: fit-content;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 15px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: rgba(22, 27, 51, 0.72);
+    }
+    .nav-item.active-coral { background: var(--coral); color: #fff; box-shadow: 0 6px 16px rgba(238, 90, 54, 0.26); }
+    .nav-item.active-mint { background: var(--mint); color: #fff; box-shadow: 0 6px 16px rgba(34, 166, 94, 0.26); }
+    .nav-badge { font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.25); }
+    .nav-badge.red { background: #EF4444; color: #fff; }
+    .dash-main { display: flex; flex-direction: column; gap: 14px; position: relative; }
+    .card {
+      background: #fff;
+      border: 1px solid var(--sand);
+      border-radius: 24px;
+      padding: 18px 20px;
+      box-shadow: 0 6px 18px rgba(22,27,51,0.03);
+      transition: all 0.35s ease;
+    }
+    .card.highlight-mint { border-color: var(--mint); box-shadow: 0 12px 30px rgba(34, 166, 94, 0.14); }
+    .card.highlight-coral { border-color: var(--coral); box-shadow: 0 12px 30px rgba(238, 90, 54, 0.14); }
+
+    .notif-popup {
+      position: absolute;
+      top: 56px;
+      left: 28px;
+      width: 310px;
+      background: #fff;
+      border: 1px solid var(--sand);
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: 0 20px 50px rgba(22, 27, 51, 0.18);
+      z-index: 30;
+      opacity: 0;
+      transform: translateY(-10px) scale(0.96);
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .notif-popup.open { opacity: 1; transform: translateY(0) scale(1); }
+    .notif-item {
+      background: rgba(238, 90, 54, 0.08);
+      border: 1px solid rgba(238, 90, 54, 0.25);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-top: 8px;
+    }
+
+    .toast {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: var(--ink);
+      color: var(--cream);
+      padding: 10px 20px;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 14px 32px rgba(0,0,0,0.22);
+      z-index: 40;
+      opacity: 0;
+      transition: all 0.35s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .offer-drawer {
+      margin-top: 12px;
+      background: var(--cream);
+      border: 1.5px dashed var(--mint);
+      border-radius: 18px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.35s ease;
+    }
+    .offer-drawer.open { opacity: 1; transform: translateY(0); }
+
+    /* SCENE 5 */
+    .room-grid { flex: 1; display: grid; grid-template-columns: 1.55fr 0.85fr; gap: 16px; padding: 18px 26px; }
+    .video-stage {
+      background: #161B33;
+      border-radius: 26px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #fff;
+      position: relative;
+      overflow: hidden;
+    }
+    .video-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; margin: 12px 0; }
+    .cam-tile {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      gap: 8px;
+    }
+    .avatar-circle {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.3);
+    }
+    .speaking-ring { animation: pulseRing 1.6s infinite; }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(34, 166, 94, 0.55); }
+      70% { box-shadow: 0 0 0 14px rgba(34, 166, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 166, 94, 0); }
+    }
+    .board-banner {
+      background: rgba(250, 247, 240, 0.96);
+      color: var(--ink);
+      border-radius: 16px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .chat-panel {
+      background: #fff;
+      border: 1px solid var(--sand);
+      border-radius: 26px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .chat-msg {
+      background: var(--cream);
+      border-radius: 14px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.4s ease;
+    }
+    .chat-msg.show { opacity: 1; transform: translateY(0); }
+    .chat-msg.me { background: rgba(238, 90, 54, 0.12); border: 1px solid rgba(238, 90, 54, 0.25); }
+
+    /* SCENE 6 */
+    .outro-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 30px;
+      background: radial-gradient(circle at top, rgba(238, 90, 54, 0.1), transparent 55%), var(--cream);
+    }
+    .stars-row { display: flex; gap: 8px; font-size: 32px; margin: 10px 0 16px; }
+    .star-item { opacity: 0.25; transform: scale(0.8); transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .star-item.lit { opacity: 1; transform: scale(1.15); }
+
+    /* CURSOR */
+    .demo-cursor {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      z-index: 80;
+      pointer-events: none;
+      transform: translate(-4px, -4px);
+      transition: top 0.75s cubic-bezier(0.25, 1, 0.5, 1), left 0.75s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.28));
+    }
+    .click-ripple {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 3px solid var(--coral);
+      z-index: 79;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.2);
+      opacity: 0;
+    }
+    .click-ripple.animate { animation: rippleOut 0.55s ease-out forwards; }
+    @keyframes rippleOut {
+      0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.95; }
+      100% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; }
+    }
+
+    /* CONTROLS */
+    .controls-bar {
+      position: relative;
+      z-index: 10;
+      margin-top: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    body.clean-mode .controls-bar {
+      position: fixed;
+      bottom: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .ctrl-btn {
+      background: rgba(255,255,255,0.12);
+      border: none;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.2s;
+    }
+    .ctrl-btn:hover { background: rgba(255,255,255,0.24); }
+    .ctrl-btn.primary { background: var(--coral); }
+    .ctrl-btn.primary:hover { background: var(--coral-dark); }
+    .ctrl-btn.sound-on { background: var(--mint); }
+    .ctrl-btn.rec { background: #DC2626; }
+    .ctrl-btn.rec:hover { background: #B91C1C; }
+
+    .progress-track { width: 130px; height: 6px; background: rgba(255,255,255,0.18); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--coral), var(--sun), var(--mint)); transition: width 0.25s linear; }
+  </style>
+</head>
+<body>
+  <div class="stage-bg"></div>
+
+  <button class="audio-unlock-banner" id="unlockAudioBtn">
+    🔊 اضغط هنا لتشغيل الأصوات التفاعلية مع العرض
+  </button>
+
+  <div class="cinema-wrapper" id="cinemaFrame">
+    <div class="browser-bar">
+      <div class="traffic-lights">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <div class="address-bar">
+        <span class="address-lock">🔒</span>
+        <span id="urlText">https://www.fokzanqa.site</span>
+      </div>
+      <div class="browser-badge" id="rolePill">المنصة الرئيسية</div>
+    </div>
+
+    <div class="viewport" id="viewport">
+      <svg class="demo-cursor" id="cursor" viewBox="0 0 28 28" style="left: 72%; top: 72%;">
+        <path d="M5 3L22 13L13 15.5L9.5 24L5 3Z" fill="#161B33" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <div class="click-ripple" id="ripple"></div>
+      <div class="toast" id="globalToast">✅ تم إرسال طلبك بنجاح!</div>
+
+      <div class="scene-caption" id="sceneCaption">
+        <span class="caption-step" id="captionBadge">1 · البداية</span>
+        <span id="captionText">الطالب يبحث عن مادته ويضغط "افك زنقتي"</span>
+      </div>
+
+      <!-- SCENE 1 -->
+      <section class="scene active" id="scene-1">
+        <header class="site-header">
+          <div class="brand">
+            <div class="brand-icon coral">🎓</div>
+            <div>
+              <span class="brand-title">فك زنقة</span>
+              <span class="portal-tag coral">منصة التعليم والإنقاذ الأكاديمي</span>
+            </div>
+          </div>
+          <div class="header-actions">
+            <span class="btn-pill">المدرسين</span>
+            <span class="btn-pill">ورش العمل</span>
+            <span class="btn-pill coral">اطلب فك زنقة الآن</span>
+          </div>
+        </header>
+
+        <div class="hero-grid">
+          <div>
+            <div class="hero-badge">✨ منصة الإنقاذ الأكاديمي الأولى لطلاب الجامعات 🇪🇬</div>
+            <h1 class="hero-title">إيـه اللـي<br /><span>مـزنـوق</span> فيـه؟</h1>
+            <p class="hero-desc">
+              امتحانك بكره ومش فاهم؟ اكتب مشكلتك بالتفصيل واحنا هنوصلك بأفضل مدرس جامعي معتمد يشرحلك ويفهمك في نفس اليوم.
+            </p>
+
+            <div class="search-box" id="heroSearchBox">
+              <span style="font-size: 18px; color: var(--coral);">🔍</span>
+              <div class="search-input-text" id="heroTypedText">
+                <span class="search-placeholder">ابحث عن مادتك (مثلاً: كيمياء عضوية، فيزياء...)</span>
+              </div>
+              <button class="cta-btn" id="heroCtaBtn">افك زنقتي</button>
+
+              <div class="search-dropdown" id="heroDropdown">
+                <div style="font-size: 11px; font-weight: 800; color: rgba(22,27,51,0.45); padding: 2px 10px 6px;">نتائج فورية للمواد:</div>
+                <div class="dropdown-row hl">
+                  <span>الكيمياء العضوية</span>
+                  <span style="color: var(--mint); font-size: 11px;">مدرسين متاحين الآن ✓</span>
+                </div>
+                <div class="dropdown-row">
+                  <span>الفيزياء الهندسية</span>
+                  <span style="color: var(--mint); font-size: 11px;">مدرسين متاحين الآن ✓</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <span style="font-size:13px; font-weight:900; color:var(--ink);">⚡ كيف تعمل منصة فك زنقة؟</span>
+              <span style="font-size:11px; font-weight:900; color:var(--mint); background:rgba(34,166,94,0.12); padding:3px 10px; border-radius:999px;">متصل الآن</span>
+            </div>
+            <div class="mini-stat-grid">
+              <div class="mini-card">
+                <div style="font-size:20px; margin-bottom:4px;">📝</div>
+                <div style="font-size:12.5px; font-weight:900;">1. اكتب زنقتك</div>
+                <div style="font-size:11px; color:rgba(22,27,51,0.6);">حدد المادة والميزانية</div>
+              </div>
+              <div class="mini-card">
+                <div style="font-size:20px; margin-bottom:4px;">👨‍🏫</div>
+                <div style="font-size:12.5px; font-weight:900;">2. استقبل عروض</div>
+                <div style="font-size:11px; color:rgba(22,27,51,0.6);">أفضل المدرسين المعتمدين</div>
+              </div>
+              <div class="mini-card">
+                <div style="font-size:20px; margin-bottom:4px;">🎥</div>
+                <div style="font-size:12.5px; font-weight:900;">3. احضر اللايف</div>
+                <div style="font-size:11px; color:rgba(22,27,51,0.6);">شرح مباشر + ملفات PDF</div>
+              </div>
+              <div class="mini-card">
+                <div style="font-size:20px; margin-bottom:4px;">⭐</div>
+                <div style="font-size:12.5px; font-weight:900;">4. افهم وقيّم</div>
+                <div style="font-size:11px; color:rgba(22,27,51,0.6);">ضمان كامل للطالب والمدرس</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 2 -->
+      <section class="scene" id="scene-2">
+        <header class="site-header">
+          <div class="brand">
+            <div class="brand-icon coral">🎓</div>
+            <div>
+              <span class="brand-title">فك زنقة</span>
+              <span class="portal-tag coral">طلب فك زنقة جديد</span>
+            </div>
+          </div>
+          <div class="header-actions"><span class="btn-pill coral">بوابة الطالب</span></div>
+        </header>
+
+        <div class="form-stage">
+          <div class="request-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+              <div>
+                <h2 style="font-size:20px; font-weight:900;">احكيلنا إيه اللي واقف معاك؟</h2>
+                <p style="font-size:12px; color:rgba(22,27,51,0.6); font-weight:600;">حدد تفاصيل المادة والجزئية عشان يوصلك أنسب مدرس فوراً</p>
+              </div>
+              <span style="background:rgba(238,90,54,0.12); color:var(--coral); font-size:11px; font-weight:900; padding:5px 12px; border-radius:999px;">خطوة 1 من 2</span>
+            </div>
+
+            <div class="form-grid-4">
+              <div><span class="field-label">المرحلة</span><div class="field-box">جامعي ▾</div></div>
+              <div><span class="field-label">الكلية أو التخصص</span><div class="field-box active-field">كلية العلوم / الصيدلة</div></div>
+              <div><span class="field-label">القسم</span><div class="field-box">قسم الكيمياء</div></div>
+              <div><span class="field-label">السنة الدراسية</span><div class="field-box">السنة 2 ▾</div></div>
+            </div>
+
+            <span class="field-label">المادة الدراسية</span>
+            <div class="pills-row">
+              <span class="sub-pill selected">الكيمياء العضوية</span>
+              <span class="sub-pill">الفيزياء الهندسية</span>
+              <span class="sub-pill">الرياضيات التطبيقية</span>
+              <span class="sub-pill">خوارزميات وبرمجة</span>
+              <span class="sub-pill">علم الأدوية (فارما)</span>
+            </div>
+
+            <div class="form-bottom-row">
+              <div>
+                <span class="field-label">تفاصيل الزنقة والموضوع</span>
+                <div class="field-box active-field" id="fieldProblem" style="min-height:42px;">
+                  <span class="search-placeholder">اكتب مشكلتك هنا...</span>
+                </div>
+              </div>
+              <div><span class="field-label">الاستعجال</span><div class="field-box" style="color:var(--coral);">🔥 فوري (ASAP)</div></div>
+              <div><span class="field-label">الميزانية المقترحة</span><div class="field-box">250 ج.م · 💻 أونلاين</div></div>
+            </div>
+
+            <button class="submit-wide" id="submitReqBtn">إرسال الاستغاثة للمدرسين 🚀</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 3 -->
+      <section class="scene" id="scene-3">
+        <header class="site-header">
+          <div class="brand">
+            <div class="brand-icon mint">👨‍🏫</div>
+            <div>
+              <span class="brand-title">فك زنقة</span>
+              <span class="portal-tag mint">بوابة المعلم</span>
+            </div>
+          </div>
+          <div class="header-actions">
+            <div class="icon-btn" id="tutorBell">🔔<span class="bell-badge" id="tutorBellBadge">1</span></div>
+            <span class="btn-pill">🌙</span>
+            <span class="btn-pill ink">الرئيسية</span>
+            <span class="btn-pill">تسجيل الخروج</span>
+          </div>
+        </header>
+
+        <div class="notif-popup" id="tutorNotifPopup">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:900;">
+            <span>🔔 الإشعارات</span>
+            <span style="color:var(--coral); font-size:10px;">1 جديد</span>
+          </div>
+          <div class="notif-item">
+            <div style="font-size:11.5px; font-weight:900; color:var(--coral);">⚡ طلب زنقة جديد يطابق تخصصك!</div>
+            <div style="font-size:11px; color:rgba(22,27,51,0.75); margin-top:3px;">الكيمياء العضوية · ميزانية الطالب 250 ج.م</div>
+          </div>
+        </div>
+
+        <div class="dash-body">
+          <aside class="sidebar">
+            <div style="font-size:11px; font-weight:800; color:rgba(22,27,51,0.45); padding:4px 10px 6px;">حساب المدرس</div>
+            <div class="nav-item"><span>نظرة عامة والجدول</span></div>
+            <div class="nav-item active-mint"><span>رادار الطلبات الجديدة</span><span class="nav-badge red">1</span></div>
+            <div class="nav-item"><span>المواعيد والحجوزات</span></div>
+            <div class="nav-item"><span>المحفظة والأرباح</span><span style="font-size:11px; color:var(--mint);">1,450 ج.م</span></div>
+            <div class="nav-item"><span>إدارة ورش العمل</span></div>
+            <div style="margin-top:8px; background:rgba(34,166,94,0.1); border:1px solid rgba(34,166,94,0.28); border-radius:16px; padding:10px;">
+              <div style="font-size:11px; font-weight:900; color:var(--mint);">✓ حساب معتمد وموثق</div>
+            </div>
+          </aside>
+
+          <main class="dash-main">
+            <div class="card highlight-mint">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+                <div>
+                  <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
+                    <span style="background:#EF4444; color:#fff; font-size:10px; font-weight:900; padding:3px 9px; border-radius:999px;">أولوية: ASAP</span>
+                    <span style="background:rgba(34,166,94,0.12); color:var(--mint); font-size:10px; font-weight:900; padding:3px 9px; border-radius:999px;">💻 أونلاين</span>
+                    <span style="font-size:11px; color:rgba(22,27,51,0.5); font-weight:700;">منذ لحظات</span>
+                  </div>
+                  <h3 style="font-size:17px; font-weight:900;">الكيمياء العضوية · <span style="color:var(--coral);">شرح تفاعلات الإضافة والاستبدال</span></h3>
+                  <p style="font-size:12px; color:rgba(22,27,51,0.7); margin-top:4px; font-weight:600;">
+                    الطالب: يوسف أحمد (كلية العلوم / الصيدلة) · الميزانية: <strong>250 ج.م</strong>
+                  </p>
+                </div>
+                <button class="cta-btn" style="background:var(--mint); border-radius:14px;">تقديم عرض سعر 💼</button>
+              </div>
+
+              <div class="offer-drawer" id="tutorOfferDrawer">
+                <div><span class="field-label">السعر المقترح (ج.م)</span><div class="field-box" style="border-color:var(--mint);">220 ج.م</div></div>
+                <div><span class="field-label">الموعد المقترح للجلسة</span><div class="field-box" style="border-color:var(--mint);">اليوم الساعة 8:00 مساءً</div></div>
+                <button class="cta-btn" style="background:var(--mint); border-radius:14px; padding:11px 18px;">إرسال العرض للطالب ✓</button>
+              </div>
+            </div>
+          </main>
+        </div>
+      </section>
+
+      <!-- SCENE 4 -->
+      <section class="scene" id="scene-4">
+        <header class="site-header">
+          <div class="brand">
+            <div class="brand-icon coral">🎓</div>
+            <div><span class="brand-title">فك زنقة</span><span class="portal-tag coral">بوابة الطالب</span></div>
+          </div>
+          <div class="header-actions">
+            <div class="icon-btn bell-ringing">🔔<span class="bell-badge show">1</span></div>
+            <span class="btn-pill coral">الرئيسية</span>
+            <span class="btn-pill">تسجيل الخروج</span>
+          </div>
+        </header>
+
+        <div class="dash-body">
+          <aside class="sidebar">
+            <div style="font-size:11px; font-weight:800; color:rgba(22,27,51,0.45); padding:4px 10px 6px;">حساب الطالب</div>
+            <div class="nav-item"><span>نظرة عامة والدروس</span></div>
+            <div class="nav-item active-coral"><span>كل طلباتي واستغاثاتي</span><span class="nav-badge red">1 تفاوض 🔔</span></div>
+            <div class="nav-item"><span>دعوات المجموعات</span></div>
+            <div class="nav-item"><span>جدول مواعيد الحصص</span></div>
+            <div class="nav-item"><span>فواتيري 🧾</span></div>
+          </aside>
+
+          <main class="dash-main">
+            <div class="card highlight-coral">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div>
+                  <h3 style="font-size:16px; font-weight:900;">الكيمياء العضوية · شرح تفاعلات الإضافة</h3>
+                  <span style="font-size:11.5px; color:rgba(22,27,51,0.6); font-weight:700;">تم ترشيح عرض مناسب لك من مدرس معتمد</span>
+                </div>
+                <span id="studentReqStatus" style="background:rgba(246,185,59,0.22); color:#B45309; font-size:11px; font-weight:900; padding:5px 12px; border-radius:999px;">
+                  ⏳ عرض سعر جديد بانتظار موافقتك
+                </span>
+              </div>
+
+              <div style="background:var(--cream); border:1px solid var(--sand); border-radius:20px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:14px;">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div style="width:46px; height:46px; border-radius:16px; background:linear-gradient(135deg,#22A65E,#15803D); color:#fff; display:flex; align-items:center; justify-content:center; font-size:22px;">👨‍🏫</div>
+                  <div>
+                    <div style="font-size:14px; font-weight:900;">د. أحمد خالد <span style="color:#F59E0B; font-size:12px;">★ 4.9</span></div>
+                    <div style="font-size:12px; color:rgba(22,27,51,0.7); font-weight:700;">السعر: <strong style="color:var(--ink);">220 ج.م</strong> · الموعد: <strong>اليوم 8:00 م</strong></div>
+                  </div>
+                </div>
+                <button class="cta-btn" style="border-radius:14px; padding:10px 18px;">قبول العرض وتأكيد الحجز ✓</button>
+              </div>
+
+              <div id="enterRoomBox" style="margin-top:12px; background:rgba(34,166,94,0.1); border:1.5px solid var(--mint); border-radius:18px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; opacity:0; transform:translateY(8px); transition:all 0.35s ease;">
+                <span style="font-size:12.5px; font-weight:900; color:var(--mint);">🎉 تم تأكيد الدفع والموعد! القاعة الافتراضية جاهزة الآن</span>
+                <button class="cta-btn" style="background:var(--lilac); border-radius:14px;">دخول القاعة المباشرة 🎥</button>
+              </div>
+            </div>
+          </main>
+        </div>
+      </section>
+
+      <!-- SCENE 5 -->
+      <section class="scene" id="scene-5">
+        <header class="site-header">
+          <div class="brand">
+            <div class="brand-icon lilac">🎥</div>
+            <div><span class="brand-title">قاعة فك زنقة المباشرة</span><span class="portal-tag lilac">الكيمياء العضوية · جلسة مؤمنة</span></div>
+          </div>
+          <div class="header-actions">
+            <span class="btn-pill" style="color:var(--mint); border-color:rgba(34,166,94,0.3);">⏱️ 00:14:22</span>
+            <span class="btn-pill" style="background:#EF4444; color:#fff; border-color:#EF4444;">إنهاء الجلسة</span>
+          </div>
+        </header>
+
+        <div class="room-grid">
+          <div class="video-stage">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:800;">
+              <span>🛡️ غرفة محاضرة Google Meet ومشاركة الملفات المباشرة</span>
+              <span style="background:rgba(34,166,94,0.2); color:#4ADE80; padding:3px 10px; border-radius:999px;">● مباشر HD</span>
+            </div>
+
+            <div class="video-tiles">
+              <div class="cam-tile">
+                <div class="avatar-circle speaking-ring" style="background:linear-gradient(135deg,#22A65E,#15803D);">👨‍🏫</div>
+                <div style="font-size:13px; font-weight:900;">د. أحمد خالد (المدرس)</div>
+                <div style="font-size:11px; color:#86EFAC;">يتحدث الآن · يشرح على السبورة</div>
+              </div>
+              <div class="cam-tile">
+                <div class="avatar-circle" style="background:linear-gradient(135deg,#EE5A36,#D6491F);">🎓</div>
+                <div style="font-size:13px; font-weight:900;">يوسف أحمد (الطالب)</div>
+                <div style="font-size:11px; color:rgba(255,255,255,0.6);">متصل · المايك مفتوح</div>
+              </div>
+            </div>
+
+            <div class="board-banner">
+              <span>📄 ملف الشرح المرفق: <strong>ملخص_تفاعلات_الاضافة.pdf</strong></span>
+              <span style="color:var(--lilac);">⬇️ تحميل PDF</span>
+            </div>
+          </div>
+
+          <div class="chat-panel">
+            <div>
+              <div style="font-size:13px; font-weight:900; border-bottom:1px solid var(--sand); padding-bottom:10px; margin-bottom:12px;">💬 الدردشة المباشرة داخل القاعة</div>
+              <div class="chat-msg show"><strong style="color:var(--mint);">د. أحمد خالد:</strong> أهلاً يا يوسف، فتحتلك ملف التفاعلات وخلينا نبدأ خطوة بخطوة.</div>
+              <div class="chat-msg me" id="roomMsgStudent"><strong style="color:var(--coral);">يوسف:</strong> فهمت الفرق بين SN1 و SN2 بوضوح جداً! شكراً يا دكتور 🙏</div>
+              <div class="chat-msg" id="roomMsgTutor"><strong style="color:var(--mint);">د. أحمد خالد:</strong> ممتاز! وبعتلك أسئلة المراجعة النهائية كمان.</div>
+            </div>
+            <div class="field-box" style="background:var(--cream); color:rgba(22,27,51,0.5);">اكتب رسالتك أو استفسارك هنا...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 6 -->
+      <section class="scene" id="scene-6">
+        <div class="outro-stage">
+          <div style="display:flex; gap:16px; margin-bottom:18px;">
+            <div class="card" style="padding:14px 20px; text-align:right; min-width:250px;">
+              <div style="font-size:12px; font-weight:900; color:var(--coral); margin-bottom:4px;">🎓 تجربة الطالب</div>
+              <div style="font-size:13px; font-weight:800;">تقييم الجلسة مع د. أحمد خالد</div>
+              <div class="stars-row" id="starsRow">
+                <span class="star-item">⭐</span><span class="star-item">⭐</span><span class="star-item">⭐</span><span class="star-item">⭐</span><span class="star-item">⭐</span>
+              </div>
+            </div>
+
+            <div class="card" style="padding:14px 20px; text-align:right; min-width:250px; border-color:var(--mint);">
+              <div style="font-size:12px; font-weight:900; color:var(--mint); margin-bottom:4px;">👨‍🏫 تجربة المدرس (فريلانس)</div>
+              <div style="font-size:22px; font-weight:900; color:var(--ink);">+ 176 ج.م</div>
+              <div style="font-size:11.5px; font-weight:700; color:rgba(22,27,51,0.6);">تمت إضافة صافي أرباح الجلسة لمحفظتك بنجاح 💰</div>
+            </div>
+          </div>
+
+          <div class="brand-icon coral" style="width:54px; height:54px; font-size:28px; border-radius:18px; margin-bottom:10px;">🎓</div>
+          <h2 style="font-size:34px; font-weight:900; color:var(--ink);">فك زنقة — إحنا معاك لحد ما تفهم</h2>
+          <p style="font-size:14px; font-weight:700; color:rgba(22,27,51,0.65); margin-top:6px;">منصة التعليم والعمل الحر للطلاب والمدرسين · www.fokzanqa.site</p>
+          <p style="font-size:11px; font-weight:800; color:rgba(22,27,51,0.4); margin-top:8px;" dir="ltr">powered by systmix</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls-bar" id="controlsBar">
+    <button class="ctrl-btn primary" id="playPauseBtn">⏸️ إيقاف</button>
+    <button class="ctrl-btn" id="restartBtn">🔄 إعادة</button>
+    <button class="ctrl-btn" id="soundToggleBtn">🔇 تفعيل الصوت</button>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <button class="ctrl-btn" onclick="jumpTo(0)">1</button>
+    <button class="ctrl-btn" onclick="jumpTo(1)">2</button>
+    <button class="ctrl-btn" onclick="jumpTo(2)">3</button>
+    <button class="ctrl-btn" onclick="jumpTo(3)">4</button>
+    <button class="ctrl-btn" onclick="jumpTo(4)">5</button>
+    <button class="ctrl-btn" onclick="jumpTo(5)">6</button>
+    <button class="ctrl-btn" id="cleanModeBtn">⛶ ملء الشاشة</button>
+    <button class="ctrl-btn rec" id="recordTabBtn">🎥 حفظ كفيديو (مع الصوت)</button>
+  </div>
+
+  <script>
+    /* ================= WEB AUDIO INTERACTIVE SOUND ENGINE ================= */
+    const Sound = {
+      ctx: null,
+      dest: null,
+      muted: true,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.dest = this.ctx.createMediaStreamDestination();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+        this.muted = false;
+        updateSoundUi();
+      },
+      tone(freq, duration, type = 'sine', vol = 0.12, delay = 0, slideTo = null) {
+        if (this.muted || !this.ctx) return;
+        const t = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + duration);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        if (this.dest) gain.connect(this.dest);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      },
+      click() {
+        this.tone(720, 0.055, 'triangle', 0.14, 0, 260);
+      },
+      key() {
+        const pitch = 460 + Math.random() * 140;
+        this.tone(pitch, 0.032, 'square', 0.03, 0, 220);
+      },
+      whoosh() {
+        this.tone(240, 0.22, 'sine', 0.07, 0, 520);
+      },
+      bell() {
+        this.tone(1046.5, 0.26, 'sine', 0.14, 0);
+        this.tone(1318.5, 0.35, 'sine', 0.15, 0.14);
+      },
+      success() {
+        this.tone(523.25, 0.14, 'triangle', 0.12, 0);
+        this.tone(659.25, 0.16, 'triangle', 0.12, 0.09);
+        this.tone(783.99, 0.28, 'triangle', 0.14, 0.18);
+      },
+      pop() {
+        this.tone(420, 0.08, 'sine', 0.11, 0, 780);
+      },
+      star(idx) {
+        const notes = [523.25, 587.33, 659.25, 783.99, 1046.5];
+        this.tone(notes[idx % notes.length], 0.22, 'triangle', 0.13, 0);
+      }
+    };
+
+    const unlockBanner = document.getElementById('unlockAudioBtn');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    function updateSoundUi() {
+      if (!Sound.muted && Sound.ctx) {
+        unlockBanner.classList.add('hidden');
+        soundToggleBtn.textContent = '🔊 الصوت مفعل';
+        soundToggleBtn.classList.add('sound-on');
+      } else {
+        soundToggleBtn.textContent = '🔇 تفعيل الصوت';
+        soundToggleBtn.classList.remove('sound-on');
+      }
+    }
+
+    function unlockAudio() {
+      Sound.init();
+      Sound.pop();
+    }
+    unlockBanner.addEventListener('click', unlockAudio);
+    soundToggleBtn.addEventListener('click', () => {
+      if (!Sound.ctx || Sound.muted) {
+        Sound.init();
+        Sound.pop();
+      } else {
+        Sound.muted = true;
+        updateSoundUi();
+      }
+    });
+
+    /* ================= ANIMATION ENGINE ================= */
+    const cursor = document.getElementById('cursor');
+    const ripple = document.getElementById('ripple');
+    const urlText = document.getElementById('urlText');
+    const rolePill = document.getElementById('rolePill');
+    const captionBadge = document.getElementById('captionBadge');
+    const captionText = document.getElementById('captionText');
+    const progressFill = document.getElementById('progressFill');
+    const globalToast = document.getElementById('globalToast');
+
+    const scenes = [0,1,2,3,4,5].map(i => document.getElementById('scene-' + (i + 1)));
+    let typingTimers = [];
+
+    function typeText(el, fullText, speed = 48) {
+      el.innerHTML = '<span class="typing-caret"></span>';
+      let i = 0;
+      const timer = setInterval(() => {
+        if (i < fullText.length) {
+          i++;
+          el.innerHTML = fullText.slice(0, i) + '<span class="typing-caret"></span>';
+          if (fullText[i - 1] !== ' ') Sound.key();
+        } else {
+          clearInterval(timer);
+          el.textContent = fullText;
+        }
+      }, speed);
+      typingTimers.push(timer);
+    }
+
+    function moveCursor(leftPct, topPct) {
+      cursor.style.left = leftPct + '%';
+      cursor.style.top = topPct + '%';
+    }
+
+    function triggerClick(leftPct, topPct, color = '#EE5A36') {
+      moveCursor(leftPct, topPct);
+      setTimeout(() => {
+        Sound.click();
+        ripple.style.left = leftPct + '%';
+        ripple.style.top = topPct + '%';
+        ripple.style.borderColor = color;
+        ripple.classList.remove('animate');
+        void ripple.offsetWidth;
+        ripple.classList.add('animate');
+      }, 420);
+    }
+
+    function showToast(msg) {
+      globalToast.textContent = msg;
+      globalToast.classList.add('show');
+      Sound.success();
+      setTimeout(() => globalToast.classList.remove('show'), 2200);
+    }
+
+    function setScene(index, url, pill, badge, badgeClass, caption) {
+      if (index > 0) Sound.whoosh();
+      scenes.forEach((s, i) => s.classList.toggle('active', i === index));
+      urlText.textContent = url;
+      rolePill.textContent = pill;
+      captionBadge.textContent = badge;
+      captionBadge.className = 'caption-step ' + (badgeClass || '');
+      captionText.textContent = caption;
+    }
+
+    function resetDynamicStates() {
+      typingTimers.forEach(clearInterval);
+      typingTimers = [];
+
+      document.getElementById('heroSearchBox').classList.remove('focused');
+      document.getElementById('heroTypedText').innerHTML = '<span class="search-placeholder">ابحث عن مادتك (مثلاً: كيمياء عضوية، فيزياء...)</span>';
+      document.getElementById('heroDropdown').classList.remove('open');
+      document.getElementById('heroCtaBtn').classList.remove('pressed');
+
+      document.getElementById('fieldProblem').innerHTML = '<span class="search-placeholder">اكتب مشكلتك هنا...</span>';
+      document.getElementById('submitReqBtn').classList.remove('pressed');
+
+      document.getElementById('tutorBell').classList.remove('bell-ringing');
+      document.getElementById('tutorBellBadge').classList.remove('show');
+      document.getElementById('tutorNotifPopup').classList.remove('open');
+      document.getElementById('tutorOfferDrawer').classList.remove('open');
+
+      document.getElementById('studentReqStatus').textContent = '⏳ عرض سعر جديد بانتظار موافقتك';
+      document.getElementById('studentReqStatus').style.background = 'rgba(246,185,59,0.22)';
+      document.getElementById('studentReqStatus').style.color = '#B45309';
+      document.getElementById('enterRoomBox').style.opacity = '0';
+      document.getElementById('enterRoomBox').style.transform = 'translateY(8px)';
+
+      document.getElementById('roomMsgStudent').classList.remove('show');
+      document.getElementById('roomMsgTutor').classList.remove('show');
+      document.querySelectorAll('#starsRow .star-item').forEach(el => el.classList.remove('lit'));
+      globalToast.classList.remove('show');
+    }
+
+    const timeline = [
+      { t: 0, fn: () => {
+        resetDynamicStates();
+        setScene(0, 'https://www.fokzanqa.site', 'المنصة الرئيسية', '1 · للطالب', '', 'الطالب يبحث عن مادته ويبدأ طلب فك زنقة');
+        moveCursor(76, 75);
+      }},
+      { t: 850, fn: () => triggerClick(72, 62) },
+      { t: 1450, fn: () => {
+        document.getElementById('heroSearchBox').classList.add('focused');
+        typeText(document.getElementById('heroTypedText'), 'الكيمياء العضوية', 65);
+      }},
+      { t: 2800, fn: () => {
+        document.getElementById('heroDropdown').classList.add('open');
+        Sound.pop();
+      }},
+      { t: 3800, fn: () => triggerClick(53, 62) },
+      { t: 4400, fn: () => document.getElementById('heroCtaBtn').classList.add('pressed') },
+
+      { t: 5000, fn: () => {
+        setScene(1, 'https://www.fokzanqa.site/requests/new', 'بوابة الطالب · طلب جديد', '2 · طلب الزنقة', '', 'تحديد الكلية والمادة ووصف المشكلة والميزانية');
+        moveCursor(62, 65);
+      }},
+      { t: 6000, fn: () => triggerClick(68, 65) },
+      { t: 6600, fn: () => {
+        typeText(document.getElementById('fieldProblem'), 'شرح تفاعلات الإضافة والاستبدال — امتحان بكرة', 42);
+      }},
+      { t: 9100, fn: () => triggerClick(50, 79) },
+      { t: 9700, fn: () => {
+        document.getElementById('submitReqBtn').classList.add('pressed');
+        showToast('✅ تم إرسال استغاثتك بنجاح للمدرسين المعتمدين!');
+      }},
+
+      { t: 11600, fn: () => {
+        setScene(2, 'https://www.fokzanqa.site/dashboard/tutor', 'بوابة المعلم', '3 · للمدرس', 'tutor', 'يصل إشعار فوري للمدرس بالطلب الجديد ويرسل عرضه');
+        moveCursor(50, 50);
+      }},
+      { t: 12300, fn: () => {
+        document.getElementById('tutorBell').classList.add('bell-ringing');
+        document.getElementById('tutorBellBadge').classList.add('show');
+        document.getElementById('tutorNotifPopup').classList.add('open');
+        Sound.bell();
+      }},
+      { t: 14700, fn: () => {
+        document.getElementById('tutorNotifPopup').classList.remove('open');
+        triggerClick(13, 27, '#22A65E');
+      }},
+      { t: 15400, fn: () => {
+        document.getElementById('tutorOfferDrawer').classList.add('open');
+        Sound.pop();
+      }},
+      { t: 17600, fn: () => triggerClick(14, 42, '#22A65E') },
+      { t: 18300, fn: () => showToast('📩 تم إرسال عرض السعر (220 ج.م) للطالب بنجاح!') },
+
+      { t: 20200, fn: () => {
+        setScene(3, 'https://www.fokzanqa.site/dashboard/student', 'بوابة الطالب', '4 · قبول العرض', '', 'الطالب يستقبل العرض ويؤكد الحجز للدخول للقاعة');
+        moveCursor(50, 50);
+      }},
+      { t: 21800, fn: () => triggerClick(16, 39) },
+      { t: 22500, fn: () => {
+        document.getElementById('studentReqStatus').textContent = '✅ CONFIRMED · تم تأكيد الحجز';
+        document.getElementById('studentReqStatus').style.background = 'rgba(34,166,94,0.16)';
+        document.getElementById('studentReqStatus').style.color = '#15803D';
+        document.getElementById('enterRoomBox').style.opacity = '1';
+        document.getElementById('enterRoomBox').style.transform = 'translateY(0)';
+        showToast('🎉 تم تأكيد الحجز والدفع بنجاح!');
+      }},
+      { t: 25200, fn: () => triggerClick(14, 53, '#7C6FE0') },
+
+      { t: 26600, fn: () => {
+        setScene(4, 'https://www.fokzanqa.site/room/fz-402', 'القاعة الافتراضية', '5 · الجلسة المباشرة', 'room', 'شرح مباشر صوت وصورة + ملفات PDF + دردشة فورية');
+        moveCursor(55, 50);
+      }},
+      { t: 28200, fn: () => { document.getElementById('roomMsgStudent').classList.add('show'); Sound.pop(); } },
+      { t: 30400, fn: () => { document.getElementById('roomMsgTutor').classList.add('show'); Sound.pop(); } },
+
+      { t: 33200, fn: () => {
+        setScene(5, 'https://www.fokzanqa.site', 'فك زنقة · التجربة الكاملة', '6 · النتيجة', 'tutor', 'تقييم 5 نجوم من الطالب وأرباح فورية للمدرس');
+        cursor.style.opacity = '0';
+        const stars = document.querySelectorAll('#starsRow .star-item');
+        stars.forEach((s, idx) => setTimeout(() => {
+          s.classList.add('lit');
+          Sound.star(idx);
+        }, 400 + idx * 220));
+      }},
+    ];
+
+    const TOTAL_DURATION = 40000;
+    let elapsed = 0;
+    let lastTick = performance.now();
+    let isPlaying = true;
+    let firedIndex = -1;
+
+    function tick(now) {
+      const dt = now - lastTick;
+      lastTick = now;
+      if (isPlaying) {
+        elapsed += dt;
+        if (elapsed >= TOTAL_DURATION) {
+          elapsed = 0;
+          firedIndex = -1;
+        }
+        for (let i = firedIndex + 1; i < timeline.length; i++) {
+          if (elapsed >= timeline[i].t) {
+            timeline[i].fn();
+            firedIndex = i;
+          } else break;
+        }
+        progressFill.style.width = ((elapsed / TOTAL_DURATION) * 100).toFixed(1) + '%';
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      playPauseBtn.textContent = isPlaying ? '⏸️ إيقاف' : '▶️ تشغيل';
+    }
+    playPauseBtn.addEventListener('click', togglePlay);
+
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      if (!Sound.ctx) Sound.init();
+      cursor.style.opacity = '1';
+      elapsed = 0;
+      firedIndex = -1;
+      isPlaying = true;
+      playPauseBtn.textContent = '⏸️ إيقاف';
+    });
+
+    const sceneStartTimes = [0, 5000, 11600, 20200, 26600, 33200];
+    window.jumpTo = function (sceneIdx) {
+      if (!Sound.ctx) Sound.init();
+      cursor.style.opacity = sceneIdx === 5 ? '0' : '1';
+      resetDynamicStates();
+      elapsed = sceneStartTimes[sceneIdx];
+      firedIndex = -1;
+      for (let i = 0; i < timeline.length; i++) {
+        if (timeline[i].t <= elapsed) {
+          timeline[i].fn();
+          firedIndex = i;
+        }
+      }
+    };
+
+    const cleanModeBtn = document.getElementById('cleanModeBtn');
+    cleanModeBtn.addEventListener('click', () => {
+      document.body.classList.toggle('clean-mode');
+      if (document.body.classList.contains('clean-mode') && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H' || e.key === 'Escape') {
+        document.body.classList.remove('clean-mode');
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    // Save video (.webm) including synthesized interactive WebAudio
+    const recordTabBtn = document.getElementById('recordTabBtn');
+    recordTabBtn.addEventListener('click', async () => {
+      Sound.init();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        alert('متصفحك لا يدعم التصوير المباشر. اضغط ملء الشاشة واستخدم Win+G أو OBS.');
+        return;
+      }
+      try {
+        const displayStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: 60 },
+          audio: false,
+          preferCurrentTab: true,
+        });
+        const combinedTracks = [
+          ...displayStream.getVideoTracks(),
+          ...(Sound.dest ? Sound.dest.stream.getAudioTracks() : []),
+        ];
+        const combinedStream = new MediaStream(combinedTracks);
+        const recorder = new MediaRecorder(combinedStream, { mimeType: 'video/webm' });
+        const chunks = [];
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'fokzanqa-demo-video.webm';
+          a.click();
+          document.body.classList.remove('clean-mode');
+        };
+
+        document.body.classList.add('clean-mode');
+        cursor.style.opacity = '1';
+        elapsed = 0;
+        firedIndex = -1;
+        isPlaying = true;
+        recorder.start();
+
+        setTimeout(() => {
+          if (recorder.state === 'recording') {
+            recorder.stop();
+            displayStream.getTracks().forEach((t) => t.stop());
+          }
+        }, TOTAL_DURATION + 400);
+      } catch (err) {}
+    });
+  </script>
+</body>
+</html>
