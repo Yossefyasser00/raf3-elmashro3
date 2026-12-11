@@ -45,6 +45,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } else {
       document.documentElement.classList.remove("dark");
     }
+    document.documentElement.style.colorScheme = initialTheme;
     updateThemeColor(initialTheme);
   }, []);
 
@@ -58,6 +59,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } else {
       document.documentElement.classList.remove("dark");
     }
+    document.documentElement.style.colorScheme = nextTheme;
     updateThemeColor(nextTheme);
   };
 

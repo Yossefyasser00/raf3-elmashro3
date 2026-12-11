@@ -2553,7 +2553,7 @@ export default function TutorDashboardPage() {
                 max={clearedEarnings}
                 value={payoutAmount}
                 onChange={(e) => setPayoutAmount(Number(e.target.value))}
-                className="w-full rounded-2xl border border-sand p-3 text-base font-black text-mint outline-none focus:border-mint"
+                className="w-full rounded-2xl border border-sand bg-cream/40 dark:bg-slate-800 p-3 text-base font-black text-mint outline-none focus:border-mint"
               />
             </div>
 
@@ -2592,7 +2592,7 @@ export default function TutorDashboardPage() {
                 placeholder={payoutMethod === "instapay" ? "username@instapay" : "010xxxxxxxx"}
                 value={payoutAccount}
                 onChange={(e) => setPayoutAccount(e.target.value)}
-                className="w-full rounded-2xl border border-sand p-3 text-xs outline-none focus:border-mint"
+                className="w-full rounded-2xl border border-sand bg-cream/40 dark:bg-slate-800 p-3 text-xs font-bold text-ink outline-none focus:border-mint"
               />
             </div>
 

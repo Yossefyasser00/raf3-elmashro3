@@ -7,13 +7,44 @@
     --color-cream: 251 247 240;
     --color-ink: 22 27 51;
     --color-sand: 241 234 221;
-    --color-white: 255 255 255;
+    --color-surface: 255 255 255;
   }
+
   .dark {
     --color-cream: 15 23 42;
     --color-ink: 248 250 252;
-    --color-sand: 30 41 59;
-    --color-white: 17 24 39;
+    --color-sand: 51 65 85;
+    --color-surface: 15 23 42;
+  }
+
+  /* Ensure typing in inputs, textareas, and selects always matches active site theme */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  textarea,
+  select {
+    background-color: rgb(var(--color-surface));
+    color: rgb(var(--color-ink));
+    caret-color: #ee5a36;
+  }
+
+  select option {
+    background-color: rgb(var(--color-surface));
+    color: rgb(var(--color-ink));
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: rgb(var(--color-ink) / 0.45);
+    opacity: 1;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: rgb(var(--color-ink));
+    -webkit-box-shadow: 0 0 0 1000px rgb(var(--color-surface)) inset;
+    transition: background-color 5000s ease-in-out 0s;
   }
 }
 
@@ -56,4 +87,41 @@ body {
   select {
     font-size: 16px !important;
   }
+}
+
+/*
+ * Dark mode surface adjustments with low specificity (:where(.dark)) so explicit
+ * `dark:bg-*` classes still win while keeping `text-white` & `dark:text-white` pure #ffffff.
+ */
+:where(.dark) .bg-white {
+  background-color: #111827;
+}
+
+:where(.dark) .bg-white\/95 {
+  background-color: rgba(17, 24, 39, 0.95);
+}
+
+:where(.dark) .bg-white\/90 {
+  background-color: rgba(17, 24, 39, 0.9);
+}
+
+:where(.dark) .bg-white\/80 {
+  background-color: rgba(17, 24, 39, 0.85);
+}
+
+:where(.dark) .bg-white\/70 {
+  background-color: rgba(17, 24, 39, 0.75);
+}
+
+:where(.dark) .bg-white\/60 {
+  background-color: rgba(17, 24, 39, 0.65);
+}
+
+:where(.dark) .bg-ink.text-white {
+  background-color: #334155;
+  color: #ffffff;
+}
+
+:where(.dark) .fixed.inset-0[class*="bg-ink/"] {
+  background-color: rgba(2, 6, 23, 0.78);
 }

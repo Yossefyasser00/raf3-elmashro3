@@ -8,7 +8,7 @@ const config: Config = {
       colors: {
         cream: "rgb(var(--color-cream) / <alpha-value>)",
         ink: "rgb(var(--color-ink) / <alpha-value>)",
-        white: "rgb(var(--color-white) / <alpha-value>)",
+        surface: "rgb(var(--color-surface) / <alpha-value>)",
         sand: "rgb(var(--color-sand) / <alpha-value>)",
         coral: "#EE5A36",     // primary CTA / brand accent
         coralDark: "#D6491F",
