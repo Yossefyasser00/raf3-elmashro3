@@ -391,6 +391,7 @@ model Request {
 
   paymentSenderAccount String?  // رقم المحفظة أو IPA الذي حوّل منه الطالب
   paymentMethodUsed    String?  // "vodafone" أو "instapay"
+  paymentScreenshotUrl String?  // صورة إيصال التحويل (سكرين شوت)
 
   selectedTutorId String?
   isGroup         Boolean       @default(false)
@@ -623,12 +624,15 @@ model Workshop {
 }
 
 model WorkshopEnrollment {
-  id             String   @id @default(uuid())
-  workshopId     String
-  userId         String
-  paidWithPoints Boolean  @default(false)
-  status         String   @default("PENDING")
-  createdAt      DateTime @default(now())
+  id                   String   @id @default(uuid())
+  workshopId           String
+  userId               String
+  paidWithPoints       Boolean  @default(false)
+  status               String   @default("PENDING")
+  paymentSenderAccount String?
+  paymentMethodUsed    String?
+  paymentScreenshotUrl String?
+  createdAt            DateTime @default(now())
 
   workshop Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)

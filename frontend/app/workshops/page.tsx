@@ -20,6 +20,7 @@ import {
   Ticket,
 } from "lucide-react";
 import ThemeToggle from "@/components/theme/ThemeToggle";
+import { authFetch, compressImageToDataUrl } from "@/lib/api";
 
 interface WorkshopItem {
   id: string;
@@ -55,6 +56,8 @@ function WorkshopsContent() {
   const [payTab, setPayTab] = useState<"CASH" | "POINTS" | "COUPON">("CASH");
   const [paymentMethod, setPaymentMethod] = useState<"instapay" | "vodafone">("instapay");
   const [phoneOrAccount, setPhoneOrAccount] = useState("");
+  const [paymentScreenshot, setPaymentScreenshot] = useState<string | null>(null);
+  const [isCompressingShot, setIsCompressingShot] = useState(false);
   const [couponCodeInput, setCouponCodeInput] = useState(initialCoupon);
   const [appliedDiscountCoupon, setAppliedDiscountCoupon] = useState<string | null>(null);
   const [discountCouponInput, setDiscountCouponInput] = useState("");
@@ -133,35 +136,34 @@ function WorkshopsContent() {
   async function handlePaySubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedPaidWorkshop) return;
-    setIsSubmittingPay(true);
-
-    try {
-      const token = localStorage.getItem("fz_token");
-      if (token) {
-        const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
-        const res = await fetch(`${apiBase}/api/v1/workshops/${selectedPaidWorkshop.id}/enroll`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            paidWithPoints: false,
-            couponCode: appliedDiscountCoupon || undefined,
-          }),
-        });
-        if (res.ok) {
-          const newEnroll = await res.json();
-          setMyEnrollments(prev => [...prev.filter(e => e.workshopId !== selectedPaidWorkshop.id && e.workshop?.id !== selectedPaidWorkshop.id), newEnroll]);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to register enrollment", err);
+    const hasSession = !!(localStorage.getItem("fz_token") || localStorage.getItem("fz_refresh"));
+    if (!hasSession) {
+      window.location.href = "/login";
+      return;
     }
 
-    setTimeout(() => {
-      setIsSubmittingPay(false);
+    setIsSubmittingPay(true);
+    try {
+      const res = await authFetch(`/workshops/${selectedPaidWorkshop.id}/enroll`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paidWithPoints: false,
+          couponCode: appliedDiscountCoupon || undefined,
+          senderAccount: phoneOrAccount.trim() || undefined,
+          method: paymentMethod,
+          screenshotUrl: paymentScreenshot || undefined,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || "تعذر تسجيل طلب الاشتراك، حاول مجدداً");
+      }
+      const newEnroll = await res.json();
+      setMyEnrollments(prev => [...prev.filter(e => e.workshopId !== selectedPaidWorkshop.id && e.workshop?.id !== selectedPaidWorkshop.id), newEnroll]);
       setPaymentSuccess(true);
+      setPaymentScreenshot(null);
+      setPhoneOrAccount("");
       setSuccessMsg("تم تسجيل إثبات التحويل بنجاح، وسيتم تفعيل الورشة لك فور مراجعة الإدارة وتأكيد الدفع.");
       setTimeout(() => {
         setPaymentSuccess(false);
@@ -169,7 +171,12 @@ function WorkshopsContent() {
         setAppliedDiscountCoupon(null);
         setSuccessMsg(null);
       }, 3000);
-    }, 1200);
+    } catch (err: any) {
+      console.error("Failed to register enrollment", err);
+      alert(err?.message || "حدث خطأ أثناء إرسال إثبات التحويل");
+    } finally {
+      setIsSubmittingPay(false);
+    }
   }
 
   // Handle Instant Points Enrollment (500 Points -> Immediate APPROVED)
@@ -782,6 +789,46 @@ function WorkshopsContent() {
                               onChange={(e) => setPhoneOrAccount(e.target.value)}
                               className="w-full rounded-2xl border border-sand bg-cream/40 p-2.5 text-xs font-semibold text-ink outline-none transition focus:border-coral dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-ink dark:text-slate-200 mb-1">
+                              📷 صورة إيصال التحويل (سكرين شوت — اختياري لتسريع التأكيد):
+                            </label>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setIsCompressingShot(true);
+                                try {
+                                  const dataUrl = await compressImageToDataUrl(file);
+                                  setPaymentScreenshot(dataUrl);
+                                } catch {
+                                  alert("تعذر قراءة الصورة المختارة");
+                                } finally {
+                                  setIsCompressingShot(false);
+                                }
+                              }}
+                              className="w-full rounded-2xl border border-dashed border-sand bg-cream/30 p-2 text-xs text-ink/70 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 file:ml-3 file:rounded-xl file:border-0 file:bg-coral/15 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-coral"
+                            />
+                            {isCompressingShot && (
+                              <p className="mt-1 text-[11px] font-bold text-ink/50">جاري تجهيز الصورة...</p>
+                            )}
+                            {paymentScreenshot && (
+                              <div className="mt-2 flex items-center gap-3 rounded-2xl border border-mint/40 bg-mint/5 p-2">
+                                <img src={paymentScreenshot} alt="إيصال التحويل" className="h-12 w-12 rounded-xl object-cover border border-sand" />
+                                <div className="flex-1 text-[11px] font-bold text-mint">✓ تم إرفاق سكرين شوت التحويل</div>
+                                <button
+                                  type="button"
+                                  onClick={() => setPaymentScreenshot(null)}
+                                  className="rounded-lg bg-red-50 px-2 py-1 text-[10px] font-bold text-red-600"
+                                >
+                                  حذف
+                                </button>
+                              </div>
+                            )}
                           </div>
 
                           <div className="pt-2 flex gap-2">

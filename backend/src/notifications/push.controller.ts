@@ -45,6 +45,12 @@ export class PushController {
     return this.pushService.subscribe(req.user.id, body);
   }
 
+  /** POST /api/v1/push/test — send an immediate diagnostic notification to self */
+  @Post('test')
+  testNotification(@Req() req: any) {
+    return this.pushService.sendTestNotification(req.user.id);
+  }
+
   /** DELETE /api/v1/push/unsubscribe — authenticated */
   @Delete('unsubscribe')
   unsubscribe(@Body('endpoint') endpoint: string) {

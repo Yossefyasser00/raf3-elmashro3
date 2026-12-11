@@ -84,16 +84,35 @@ export class PushService implements OnModuleInit {
     const results = await Promise.allSettled(
       subs.map((sub) => this.sendPush(sub, payload)),
     );
+    let pushSentCount = 0;
+    const pushErrors: string[] = [];
     // Clean up only permanently expired/gone subscriptions (410 Gone or 404 Not Found)
     for (let i = 0; i < results.length; i++) {
       const r = results[i];
-      if (r.status === 'rejected') {
+      if (r.status === 'fulfilled') {
+        pushSentCount++;
+      } else {
         const statusCode = (r.reason as any)?.statusCode;
+        const msg = (r.reason as any)?.body || (r.reason as any)?.message || String(r.reason);
+        pushErrors.push(`${statusCode || 'ERR'}: ${msg}`);
         if (statusCode === 410 || statusCode === 404) {
           await this.prisma.pushSubscription.delete({ where: { id: subs[i].id } }).catch(() => {});
         }
       }
     }
+
+    return { devicesCount: subs.length, pushSentCount, pushErrors };
+  }
+
+  async sendTestNotification(userId: string) {
+    const result = await this.sendToUser(userId, {
+      title: '🔔 اختبار الإشعارات — فك زنقة',
+      body: 'ممتاز! الإشعارات تعمل الآن وتصل إلى جهازك وحسابك بنجاح.',
+      url: '/',
+      tag: `test-${Date.now()}`,
+      type: NotificationType.GENERIC,
+    });
+    return { ok: true, ...result };
   }
 
   /** Get recent in-app notifications for a user & trigger throttled session reminders */

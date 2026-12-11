@@ -17,9 +17,11 @@ interface InAppNotification {
 }
 
 export default function NotificationBell() {
-  const { permission, isSubscribed, isSupported, isLoading, subscribe, unsubscribe } = usePushNotifications();
+  const { permission, isSubscribed, isSupported, isLoading, pushError, subscribe, unsubscribe, sendTestPush } = usePushNotifications();
   const [showPopup, setShowPopup] = useState(false);
   const [justEnabled, setJustEnabled] = useState(false);
+  const [testStatus, setTestStatus] = useState<string | null>(null);
+  const [isTesting, setIsTesting] = useState(false);
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [toastAlert, setToastAlert] = useState<InAppNotification | null>(null);
@@ -81,27 +83,56 @@ export default function NotificationBell() {
     if (!token && !refresh) return;
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     setUnreadCount(0);
-    await fetch(`${API_BASE}/api/v1/push/read-all`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => {});
+    await authFetch("/push/read-all", { method: "POST" }).catch(() => {});
   };
 
   const handleNotificationClick = async (item: InAppNotification) => {
-    const token = localStorage.getItem("fz_token");
-    if (!item.isRead && token) {
+    const hasSession = !!(localStorage.getItem("fz_token") || localStorage.getItem("fz_refresh"));
+    if (!item.isRead && hasSession) {
       setNotifications((prev) =>
         prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)),
       );
       setUnreadCount((c) => Math.max(0, c - 1));
-      await fetch(`${API_BASE}/api/v1/push/${item.id}/read`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      }).catch(() => {});
+      await authFetch(`/push/${item.id}/read`, { method: "POST" }).catch(() => {});
     }
     setShowPopup(false);
-    if (item.metadata?.url && item.metadata.url !== window.location.pathname) {
-      window.location.href = item.metadata.url;
+    setToastAlert(null);
+
+    if (item.metadata?.url) {
+      try {
+        const parsed = new URL(item.metadata.url, window.location.origin);
+        const tabParam = parsed.searchParams.get("tab");
+        if (parsed.pathname === window.location.pathname) {
+          if (tabParam) {
+            window.history.replaceState(null, "", parsed.pathname + parsed.search);
+            window.dispatchEvent(new CustomEvent("fz-navigate-tab", { detail: { tab: tabParam } }));
+          }
+        } else {
+          window.location.href = parsed.pathname + parsed.search;
+        }
+      } catch {
+        window.location.href = item.metadata.url;
+      }
+    }
+  };
+
+  const handleTestNotification = async () => {
+    setIsTesting(true);
+    setTestStatus(null);
+    try {
+      const res = await sendTestPush();
+      await fetchNotifications();
+      if (res?.devicesCount > 0 && res?.pushSentCount > 0) {
+        setTestStatus(`✅ تم إرسال إشعار تجريبي للتطبيق ولجهازك (${res.pushSentCount} جهاز)!`);
+      } else if (res?.devicesCount > 0 && res?.pushErrors?.length) {
+        setTestStatus("⚠️ ظهر الإشعار داخل الموقع لكن فشل إرسال Push للجهاز — اضغط إيقاف ثم تفعيل.");
+      } else {
+        setTestStatus("🔔 ظهر الإشعار داخل الموقع. اضغط \"تفعيل\" ليصلك على شاشة الجهاز أيضاً.");
+      }
+    } catch {
+      setTestStatus("⚠️ تعذر إرسال الإشعار التجريبي");
+    } finally {
+      setIsTesting(false);
     }
   };
 
@@ -215,39 +246,57 @@ export default function NotificationBell() {
             </div>
           )}
 
-          {/* Push Subscription Banner */}
-          {isSupported && (
-            <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-cream/70 dark:bg-slate-900/60 p-2.5 border border-sand/60 dark:border-slate-700">
-              <span className="text-[11px] font-bold text-ink/70 dark:text-slate-300">
-                {isSubscribed
-                  ? "✅ إشعارات الجهاز مفعّلة"
-                  : permission === "denied"
-                    ? "⚠️ إشعارات المتصفح محظورة"
-                    : "فعّل إشعارات الخلفية على جهازك"}
-              </span>
-              <button
-                onClick={handleTogglePush}
-                disabled={isLoading || permission === "denied"}
-                className={`shrink-0 flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-black transition disabled:opacity-50 ${
-                  isSubscribed
-                    ? "bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400"
-                    : "bg-coral text-white hover:bg-coralDark shadow-sm"
-                }`}
-              >
-                {isLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : isSubscribed ? (
-                  <>
-                    <BellOff className="h-3 w-3" /> إيقاف
-                  </>
-                ) : (
-                  <>
-                    <Bell className="h-3 w-3" /> تفعيل
-                  </>
-                )}
-              </button>
+          {(pushError || testStatus) && (
+            <div className="mb-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-800 dark:bg-amber-900/30 dark:border-amber-800 dark:text-amber-300">
+              {testStatus || pushError}
             </div>
           )}
+
+          {/* Push Subscription Banner */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-cream/70 dark:bg-slate-900/60 p-2.5 border border-sand/60 dark:border-slate-700">
+            <span className="text-[11px] font-bold text-ink/70 dark:text-slate-300">
+              {!isSupported
+                ? "الإشعارات داخل الموقع مفعّلة"
+                : isSubscribed
+                  ? "✅ إشعارات الجهاز مفعّلة"
+                  : permission === "denied"
+                    ? "⚠️ المتصفح حظر الإشعارات (اسمح من القفل)"
+                    : "فعّل إشعارات الخلفية على جهازك"}
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={handleTestNotification}
+                disabled={isTesting}
+                className="rounded-xl border border-sand bg-white px-2.5 py-1.5 text-[10px] font-black text-ink hover:bg-sand/40 transition disabled:opacity-50"
+                title="تجربة وصول الإشعارات"
+              >
+                {isTesting ? "..." : "اختبار 🔔"}
+              </button>
+              {isSupported && (
+                <button
+                  onClick={handleTogglePush}
+                  disabled={isLoading || permission === "denied"}
+                  className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-black transition disabled:opacity-50 ${
+                    isSubscribed
+                      ? "bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400"
+                      : "bg-coral text-white hover:bg-coralDark shadow-sm"
+                  }`}
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : isSubscribed ? (
+                    <>
+                      <BellOff className="h-3 w-3" /> إيقاف
+                    </>
+                  ) : (
+                    <>
+                      <Bell className="h-3 w-3" /> تفعيل
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Notifications List */}
           <div className="max-h-72 overflow-y-auto space-y-2 pr-0.5">

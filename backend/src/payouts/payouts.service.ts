@@ -25,7 +25,7 @@ export class PayoutsService {
       await this.pushService.sendToRole('ADMIN', {
         title: '💸 طلب سحب أرباح جديد',
         body: `مدرس قدّم طلب سحب بمبلغ ${data.amountEGP} ج.م`,
-        url: '/dashboard/admin',
+        url: '/dashboard/admin?tab=payouts',
         tag: 'payout-request',
       });
     } catch {}
@@ -65,7 +65,7 @@ export class PayoutsService {
           body: isApproved
             ? `تمت الموافقة على طلب سحب ${payout.amountEGP} ج.م وتم التحويل بنجاح`
             : `تم رفض طلب سحب ${payout.amountEGP} ج.م — تواصل مع الإدارة للمزيد`,
-          url: '/dashboard/tutor',
+          url: '/dashboard/tutor?tab=earnings',
           tag: `payout-${id}`,
         });
       }

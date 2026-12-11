@@ -62,7 +62,7 @@ export class WorkshopsService {
       await this.pushService.sendToRole('ADMIN', {
         title: '📢 طلب ورشة عمل جديدة',
         body: `مدرس أضاف ورشة جديدة: "${data.title}" بانتظار الموافقة`,
-        url: '/dashboard/admin',
+        url: '/dashboard/admin?tab=workshops',
         tag: 'workshop-request',
       });
     } catch {}
@@ -133,7 +133,7 @@ export class WorkshopsService {
           body: isApproved
             ? `تمت الموافقة على ورشة "${workshop.title}" وأصبحت متاحة للطلاب`
             : `تم رفض ورشة "${workshop.title}"`,
-          url: '/dashboard/tutor',
+          url: '/dashboard/tutor?tab=workshops',
           tag: `workshop-${id}`,
         });
       }
@@ -237,7 +237,15 @@ export class WorkshopsService {
   }
 
   // Enroll in a workshop (free workshops or paid-with-points/coupons are APPROVED immediately, paid workshops are PENDING admin approval)
-  async enrollWorkshop(workshopId: string, userId: string, paidWithPoints = false, couponCode?: string) {
+  async enrollWorkshop(
+    workshopId: string,
+    userId: string,
+    paidWithPoints = false,
+    couponCode?: string,
+    senderAccount?: string,
+    method?: string,
+    screenshotUrl?: string,
+  ) {
     const workshop = await this.prisma.workshop.findUnique({ where: { id: workshopId } });
     if (!workshop) throw new NotFoundException('Workshop not found');
 
@@ -300,7 +308,7 @@ export class WorkshopsService {
 
     const status = isApproved ? 'APPROVED' : 'PENDING';
 
-    return this.prisma.workshopEnrollment.upsert({
+    const enrollment = await this.prisma.workshopEnrollment.upsert({
       where: {
         workshopId_userId: { workshopId, userId },
       },
@@ -309,10 +317,16 @@ export class WorkshopsService {
         userId,
         paidWithPoints: paidWithPoints || !!couponCode,
         status,
+        paymentSenderAccount: senderAccount ?? null,
+        paymentMethodUsed: method ?? null,
+        paymentScreenshotUrl: screenshotUrl ?? null,
       },
       update: {
         paidWithPoints: paidWithPoints || !!couponCode,
         status,
+        ...(senderAccount !== undefined ? { paymentSenderAccount: senderAccount ?? null } : {}),
+        ...(method !== undefined ? { paymentMethodUsed: method ?? null } : {}),
+        ...(screenshotUrl !== undefined ? { paymentScreenshotUrl: screenshotUrl ?? null } : {}),
       },
       include: {
         workshop: {
@@ -322,6 +336,19 @@ export class WorkshopsService {
         },
       },
     });
+
+    if (status === 'PENDING') {
+      try {
+        await this.pushService.sendToRole('ADMIN', {
+          title: '🧾 اشتراك جديد بورشة عمل (بانتظار التأكيد)',
+          body: `طالب سجّل في ورشة "${workshop.title}" وأرسل إثبات التحويل${senderAccount ? ` (${senderAccount})` : ''}`,
+          url: '/dashboard/admin?tab=workshops',
+          tag: `workshop-enroll-${enrollment.id}`,
+        });
+      } catch {}
+    }
+
+    return enrollment;
   }
 
   // Admin approves workshop enrollment payment

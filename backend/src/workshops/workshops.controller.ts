@@ -131,19 +131,47 @@ export class WorkshopsController {
   enrollWorkshop(
     @Req() req: any,
     @Param('id') id: string,
-    @Body('paidWithPoints') paidWithPoints?: boolean,
-    @Body('couponCode') couponCode?: string,
+    @Body()
+    body: {
+      paidWithPoints?: boolean;
+      couponCode?: string;
+      senderAccount?: string;
+      method?: string;
+      screenshotUrl?: string;
+    },
   ) {
-    return this.workshopsService.enrollWorkshop(id, req.user.id, paidWithPoints ?? false, couponCode);
+    return this.workshopsService.enrollWorkshop(
+      id,
+      req.user.id,
+      body?.paidWithPoints ?? false,
+      body?.couponCode,
+      body?.senderAccount,
+      body?.method,
+      body?.screenshotUrl,
+    );
   }
 
   @Post(':id/pay')
   payWorkshop(
     @Req() req: any,
     @Param('id') id: string,
-    @Body('paidWithPoints') paidWithPoints?: boolean,
-    @Body('couponCode') couponCode?: string,
+    @Body()
+    body: {
+      paidWithPoints?: boolean;
+      couponCode?: string;
+      senderAccount?: string;
+      method?: string;
+      screenshotUrl?: string;
+    },
   ) {
-    return this.workshopsService.enrollWorkshop(id, req.user.id, paidWithPoints ?? false, couponCode);
+    return this.workshopsService.enrollWorkshop(
+      id,
+      req.user.id,
+      body?.paidWithPoints ?? false,
+      body?.couponCode,
+      body?.senderAccount,
+      body?.method,
+      body?.screenshotUrl,
+    );
   }
 }

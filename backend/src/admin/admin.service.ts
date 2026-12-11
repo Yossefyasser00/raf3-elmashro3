@@ -106,30 +106,35 @@ export class AdminService {
       }
     };
 
-    const applications = await safe('applications', () => this.getTutorApplications(), []);
-    const requests = await safe('requests', () => this.getAllRequests(), []);
-    const users = await safe('users', () => this.getUsers(), []);
-    const disputes = await safe('disputes', () => this.getDisputedRequests(), []);
-    const commission = await safe(
-      'commission',
-      async () => {
-        const [commissionPercent, inPersonSurchargePct, locations] = await Promise.all([
-          this.settings.getNumber('COMMISSION_PERCENT'),
-          this.settings.getNumber('IN_PERSON_SURCHARGE_PCT'),
-          this.settings.getLocations(),
-        ]);
-        return { commissionPercent, inPersonSurchargePct, locations };
-      },
-      { commissionPercent: 20, inPersonSurchargePct: 5, locations: [] },
-    );
-    const payouts = await safe('payouts', () => this.getPayouts(), []);
-    const workshops = await safe('workshops', () => this.getWorkshops(), []);
-    const invoices = await safe(
-      'invoices',
-      () => this.getAllInvoices(),
-      { invoices: [], totalRevenue: 0, totalCommission: 0 },
-    );
-    const enrollments = await safe('enrollments', () => this.getAllWorkshopEnrollments(), []);
+    const [applications, requests, users, disputes, commission] = await Promise.all([
+      safe('applications', () => this.getTutorApplications(), []),
+      safe('requests', () => this.getAllRequests(), []),
+      safe('users', () => this.getUsers(), []),
+      safe('disputes', () => this.getDisputedRequests(), []),
+      safe(
+        'commission',
+        async () => {
+          const [commissionPercent, inPersonSurchargePct, locations] = await Promise.all([
+            this.settings.getNumber('COMMISSION_PERCENT'),
+            this.settings.getNumber('IN_PERSON_SURCHARGE_PCT'),
+            this.settings.getLocations(),
+          ]);
+          return { commissionPercent, inPersonSurchargePct, locations };
+        },
+        { commissionPercent: 20, inPersonSurchargePct: 5, locations: [] },
+      ),
+    ]);
+
+    const [payouts, workshops, invoices, enrollments] = await Promise.all([
+      safe('payouts', () => this.getPayouts(), []),
+      safe('workshops', () => this.getWorkshops(), []),
+      safe(
+        'invoices',
+        () => this.getAllInvoices(),
+        { invoices: [], totalRevenue: 0, totalCommission: 0 },
+      ),
+      safe('enrollments', () => this.getAllWorkshopEnrollments(), []),
+    ]);
 
     return {
       applications,
@@ -158,16 +163,19 @@ export class AdminService {
       include: { tutorProfile: true },
     });
 
-    for (const u of tutorsWithoutApp) {
-      await this.prisma.tutorApplication.create({
-        data: {
+    if (tutorsWithoutApp.length > 0) {
+      await this.prisma.tutorApplication.createMany({
+        data: tutorsWithoutApp.map((u) => ({
           userId: u.id,
           universityName: 'جامعة المنصورة',
           facultyName: 'كلية الهندسة / العلوم',
           experienceSummary: u.tutorProfile?.bio ?? 'طلب انضمام مسجل كمدرس',
           preferredMode: u.tutorProfile?.teachingMode ?? TeachingMode.BOTH,
-          status: u.tutorProfile?.isVerified ? TutorApplicationStatus.ACCEPTED : TutorApplicationStatus.PENDING,
-        },
+          status: u.tutorProfile?.isVerified
+            ? TutorApplicationStatus.ACCEPTED
+            : TutorApplicationStatus.PENDING,
+        })),
+        skipDuplicates: true,
       });
     }
 
@@ -455,14 +463,14 @@ export class AdminService {
         await this.pushService.sendToUser(application.userId, {
           title: '🎉 تم قبول طلب انضمامك!',
           body: 'مبروك! تم قبولك كمدرس على منصة فك زنقة ويمكنك الآن استقبال الطلبات',
-          url: '/dashboard/tutor',
+          url: '/dashboard/tutor?tab=overview',
           tag: 'application-accepted',
         });
       } else if (dto.status === TutorApplicationStatus.REJECTED) {
         await this.pushService.sendToUser(application.userId, {
           title: '📋 تحديث بخصوص طلب الانضمام',
           body: dto.adminNotes ? `تم مراجعة طلبك: ${dto.adminNotes}` : 'تم مراجعة طلبك كمدرس — يرجى مراجعة التفاصيل',
-          url: '/dashboard/tutor',
+          url: '/dashboard/tutor?tab=overview',
           tag: 'application-rejected',
         });
       }
@@ -525,37 +533,24 @@ export class AdminService {
         student: {
           select: { id: true, fullName: true, email: true, phone: true },
         },
-        subject: true,
-        topic: true,
-        matches: {
-          include: {
-            tutor: {
-              include: {
-                user: {
-                  select: { id: true, fullName: true, email: true },
-                },
-              },
-            },
-          },
-        },
+        subject: { select: { id: true, name: true } },
+        topic: { select: { id: true, name: true } },
         booking: {
-          include: {
+          select: {
+            id: true,
+            startsAt: true,
+            priceEGP: true,
             tutor: {
-              include: {
-                user: {
-                  select: { id: true, fullName: true, email: true },
-                },
+              select: {
+                id: true,
+                user: { select: { id: true, fullName: true, email: true } },
               },
             },
-            payment: true,
           },
-        },
-        statusHistory: {
-          orderBy: { createdAt: 'desc' },
-          take: 5,
         },
       },
       orderBy: { createdAt: 'desc' },
+      take: 150,
     });
   }
 
@@ -708,7 +703,7 @@ export class AdminService {
           body: isApproved
             ? `تمت الموافقة على ورشة "${workshop.title}" ونشرها للطلاب`
             : `تم رفض طلب ورشة "${workshop.title}" من قبل الإدارة`,
-          url: '/dashboard/tutor',
+          url: '/dashboard/tutor?tab=workshops',
           tag: `workshop-${id}`,
         });
       } catch {}
@@ -772,7 +767,7 @@ export class AdminService {
           body: isApproved
             ? `تمت الموافقة على طلب سحب ${payout.amountEGP} ج.م وتم التحويل بنجاح`
             : `تم رفض طلب سحب ${payout.amountEGP} ج.م — تواصل مع الإدارة للمزيد`,
-          url: '/dashboard/tutor',
+          url: '/dashboard/tutor?tab=earnings',
           tag: `payout-${id}`,
         });
       }
@@ -896,12 +891,19 @@ export class AdminService {
   ) {
     const request = await this.prisma.request.findUnique({
       where: { id: requestId },
-      include: { booking: { include: { payment: true } } },
+      include: {
+        booking: {
+          include: {
+            payment: true,
+            tutor: { select: { userId: true } },
+          },
+        },
+      },
     });
 
     if (!request) throw new NotFoundException('Request not found');
 
-    return this.prisma.$transaction(async (tx) => {
+    const res = await this.prisma.$transaction(async (tx) => {
       const nextStatus =
         resolution === 'REFUND_STUDENT'
           ? RequestStatus.CANCELLED
@@ -924,6 +926,33 @@ export class AdminService {
 
       return { success: true, resolution, nextStatus };
     });
+
+    try {
+      const resolutionText =
+        resolution === 'REFUND_STUDENT'
+          ? 'تم البت في الشكوى برد المبلغ وإلغاء الجلسة'
+          : resolution === 'PAYOUT_TUTOR'
+            ? 'تم البت في الشكوى بتحويل المستحقات للمدرس وإغلاق النزاع'
+            : 'تم البت في الشكوى بالتسوية 50/50 بين الطرفين';
+
+      await this.pushService.sendToUser(request.studentId, {
+        title: '⚖️ تم الرد على شكواك من الإدارة',
+        body: resolutionText,
+        url: '/dashboard/student?tab=requests',
+        tag: `dispute-resolved-${requestId}`,
+      });
+
+      if (request.booking?.tutor?.userId) {
+        await this.pushService.sendToUser(request.booking.tutor.userId, {
+          title: '⚖️ قرار الإدارة بخصوص النزاع',
+          body: resolutionText,
+          url: '/dashboard/tutor?tab=bookings',
+          tag: `dispute-resolved-tutor-${requestId}`,
+        });
+      }
+    } catch {}
+
+    return res;
   }
 
   // ------------------------------------------------------------
@@ -932,12 +961,13 @@ export class AdminService {
   async getAllInvoices() {
     const COMMISSION = 0.20;
 
-    // Session invoices: requests that are CONFIRMED or beyond
+    // Session invoices: requests with payment submitted or confirmed+
     const sessionRequests = await this.prisma.request.findMany({
       where: {
         status: {
           in: [
             RequestStatus.TUTOR_SELECTED,
+            RequestStatus.PAYMENT_PENDING,
             RequestStatus.CONFIRMED,
             RequestStatus.IN_PROGRESS,
             RequestStatus.COMPLETED,
@@ -998,6 +1028,7 @@ export class AdminService {
         date: r.updatedAt,
         paymentSenderAccount: (r as any).paymentSenderAccount ?? null,
         paymentMethodUsed: (r as any).paymentMethodUsed ?? null,
+        paymentScreenshotUrl: (r as any).paymentScreenshotUrl ?? null,
       };
     });
 
@@ -1011,8 +1042,11 @@ export class AdminService {
       amountEGP: e.workshop.priceEGP ?? 0,
       platformCommissionEGP: Math.round((e.workshop.priceEGP ?? 0) * COMMISSION),
       tutorNetEGP: Math.round((e.workshop.priceEGP ?? 0) * (1 - COMMISSION)),
-      status: 'PAID',
+      status: e.status === 'APPROVED' ? 'PAID' : e.status,
       date: e.createdAt,
+      paymentSenderAccount: (e as any).paymentSenderAccount ?? null,
+      paymentMethodUsed: (e as any).paymentMethodUsed ?? null,
+      paymentScreenshotUrl: (e as any).paymentScreenshotUrl ?? null,
     }));
 
     const allInvoices = [...sessionInvoices, ...workshopInvoices].sort(
@@ -1051,6 +1085,15 @@ export class AdminService {
       },
     });
 
+    try {
+      await this.pushService.sendToUser(request.studentId, {
+        title: '✅ تم تأكيد دفعك وتفعيل الجلسة!',
+        body: 'الإدارة أكدت استلام التحويل وبإمكانك دخول القاعة المباشرة عند الموعد',
+        url: '/dashboard/student?tab=requests',
+        tag: `payment-approved-${requestId}`,
+      });
+    } catch {}
+
     return this.prisma.request.findUnique({
       where: { id: requestId },
       include: { booking: true, negotiations: true },
@@ -1079,6 +1122,15 @@ export class AdminService {
       },
     });
 
+    try {
+      await this.pushService.sendToUser(request.studentId, {
+        title: '❌ لم يتم تأكيد التحويل',
+        body: reason || 'تم رفض إثبات الدفع من الإدارة — يرجى مراجعة التفاصيل أو التواصل معنا',
+        url: '/dashboard/student?tab=requests',
+        tag: `payment-rejected-${requestId}`,
+      });
+    } catch {}
+
     return this.prisma.request.findUnique({
       where: { id: requestId },
     });
@@ -1104,7 +1156,7 @@ export class AdminService {
   }
 
   async approveWorkshopEnrollment(enrollmentId: string) {
-    return this.prisma.workshopEnrollment.update({
+    const updated = await this.prisma.workshopEnrollment.update({
       where: { id: enrollmentId },
       data: { status: 'APPROVED' },
       include: {
@@ -1112,10 +1164,21 @@ export class AdminService {
         user: { select: { fullName: true, email: true } },
       },
     });
+
+    try {
+      await this.pushService.sendToUser(updated.userId, {
+        title: '🎉 تم تفعيل اشتراكك في الورشة!',
+        body: `تمت الموافقة على دفع ورشة "${updated.workshop.title}" ويمكنك مشاهدتها الآن`,
+        url: '/workshops',
+        tag: `workshop-enroll-ok-${enrollmentId}`,
+      });
+    } catch {}
+
+    return updated;
   }
 
   async rejectWorkshopEnrollment(enrollmentId: string) {
-    return this.prisma.workshopEnrollment.update({
+    const updated = await this.prisma.workshopEnrollment.update({
       where: { id: enrollmentId },
       data: { status: 'REJECTED' },
       include: {
@@ -1123,5 +1186,16 @@ export class AdminService {
         user: { select: { fullName: true, email: true } },
       },
     });
+
+    try {
+      await this.pushService.sendToUser(updated.userId, {
+        title: '❌ تم رفض اشتراك الورشة',
+        body: `لم يتم تأكيد دفع ورشة "${updated.workshop.title}" — تواصل مع الإدارة للمراجعة`,
+        url: '/workshops',
+        tag: `workshop-enroll-rej-${enrollmentId}`,
+      });
+    } catch {}
+
+    return updated;
   }
 }

@@ -119,8 +119,18 @@ export class RequestsController {
 
   @Roles('STUDENT')
   @Patch(':id/confirm-payment')
-  confirmPayment(@Req() req: any, @Param('id') id: string, @Body() body: { senderAccount?: string; method?: string }) {
-    return this.requestsService.confirmPayment(id, req.user.id, body?.senderAccount, body?.method);
+  confirmPayment(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { senderAccount?: string; method?: string; screenshotUrl?: string },
+  ) {
+    return this.requestsService.confirmPayment(
+      id,
+      req.user.id,
+      body?.senderAccount,
+      body?.method,
+      body?.screenshotUrl,
+    );
   }
 
   @Roles('TUTOR')
@@ -156,7 +166,7 @@ export class RequestsController {
     return this.requestsService.rateSession(id, req.user.id, dto);
   }
 
-  @Roles('STUDENT')
+  @Roles('STUDENT', 'TUTOR')
   @Post(':id/dispute')
   openDispute(
     @Req() req: any,

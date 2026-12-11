@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
+import { apiUrl, authFetch } from "@/lib/api";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -20,6 +19,7 @@ export function usePushNotifications() {
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isSupported, setIsSupported] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -27,7 +27,6 @@ export function usePushNotifications() {
     setIsSupported(supported);
     if (supported) {
       setPermission(Notification.permission);
-      // Register SW proactively and sync subscription if already granted
       navigator.serviceWorker
         .register("/sw.js")
         .then(() => navigator.serviceWorker.ready)
@@ -35,7 +34,7 @@ export function usePushNotifications() {
           let sub = await reg.pushManager.getSubscription();
           if (!sub && Notification.permission === "granted") {
             try {
-              const vapidRes = await fetch(`${API_BASE}/api/v1/push/vapid-key`);
+              const vapidRes = await fetch(apiUrl("/push/vapid-key"));
               const { publicKey } = await vapidRes.json();
               if (publicKey) {
                 sub = await reg.pushManager.subscribe({
@@ -49,24 +48,22 @@ export function usePushNotifications() {
           }
           setIsSubscribed(!!sub);
 
-          // Sync existing subscription to current logged-in user
-          const token = localStorage.getItem("fz_token");
-          if (sub && token) {
+          const hasSession = !!(localStorage.getItem("fz_token") || localStorage.getItem("fz_refresh"));
+          if (sub && hasSession) {
             const subJson = sub.toJSON();
-            fetch(`${API_BASE}/api/v1/push/subscribe`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({
-                endpoint: subJson.endpoint,
-                keys: {
-                  p256dh: subJson.keys?.p256dh,
-                  auth: subJson.keys?.auth,
-                },
-              }),
-            }).catch(() => {});
+            if (subJson.endpoint && subJson.keys?.p256dh && subJson.keys?.auth) {
+              authFetch("/push/subscribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  endpoint: subJson.endpoint,
+                  keys: {
+                    p256dh: subJson.keys.p256dh,
+                    auth: subJson.keys.auth,
+                  },
+                }),
+              }).catch(() => {});
+            }
           }
         })
         .catch(() => {});
@@ -74,45 +71,42 @@ export function usePushNotifications() {
   }, []);
 
   const subscribe = useCallback(async () => {
-    if (!isSupported) return false;
+    if (!isSupported) {
+      setPushError("المتصفح لا يدعم إشعارات الخلفية (أضف الموقع للشاشة الرئيسية على الآيفون).");
+      return false;
+    }
     setIsLoading(true);
+    setPushError(null);
     try {
-      // 1. Register service worker
       const registration = await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
 
-      // 2. Request permission
       const perm = await Notification.requestPermission();
       setPermission(perm);
       if (perm !== "granted") {
+        setPushError(
+          perm === "denied"
+            ? "تم حظر الإشعارات من المتصفح — اسمح بها من علامة القفل بجانب رابط الموقع."
+            : "لم يتم السماح بالإشعارات."
+        );
         setIsLoading(false);
         return false;
       }
 
-      // 3. Get VAPID public key from backend
-      const vapidRes = await fetch(`${API_BASE}/api/v1/push/vapid-key`);
+      const vapidRes = await fetch(apiUrl("/push/vapid-key"));
+      if (!vapidRes.ok) throw new Error("تعذر جلب مفتاح الإشعارات من السيرفر");
       const { publicKey } = await vapidRes.json();
+      if (!publicKey) throw new Error("مفتاح VAPID غير مهيأ");
 
-      // 4. Subscribe to push
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey) as any,
       });
 
-      // 5. Send subscription to backend
-      const token = localStorage.getItem("fz_token");
-      if (!token) {
-        setIsLoading(false);
-        return false;
-      }
-
       const subJson = subscription.toJSON();
-      await fetch(`${API_BASE}/api/v1/push/subscribe`, {
+      const saveRes = await authFetch("/push/subscribe", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           endpoint: subJson.endpoint,
           keys: {
@@ -122,11 +116,16 @@ export function usePushNotifications() {
         }),
       });
 
+      if (!saveRes.ok) {
+        throw new Error("تعذر حفظ اشتراك الإشعارات على الحساب");
+      }
+
       setIsSubscribed(true);
       setIsLoading(false);
       return true;
-    } catch (err) {
+    } catch (err: any) {
       console.error("Push subscription failed:", err);
+      setPushError(err?.message || "تعذر تفعيل إشعارات الجهاز");
       setIsLoading(false);
       return false;
     }
@@ -139,17 +138,14 @@ export function usePushNotifications() {
       if (subscription) {
         const endpoint = subscription.endpoint;
         await subscription.unsubscribe();
-        
-        const token = localStorage.getItem("fz_token");
-        if (token) {
-          await fetch(`${API_BASE}/api/v1/push/unsubscribe`, {
+
+        const hasSession = !!(localStorage.getItem("fz_token") || localStorage.getItem("fz_refresh"));
+        if (hasSession) {
+          await authFetch("/push/unsubscribe", {
             method: "DELETE",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ endpoint }),
-          });
+          }).catch(() => {});
         }
       }
       setIsSubscribed(false);
@@ -158,5 +154,11 @@ export function usePushNotifications() {
     }
   }, []);
 
-  return { permission, isSubscribed, isSupported, isLoading, subscribe, unsubscribe };
+  const sendTestPush = useCallback(async () => {
+    const res = await authFetch("/push/test", { method: "POST" });
+    if (!res.ok) throw new Error("تعذر إرسال إشعار الاختبار");
+    return res.json();
+  }, []);
+
+  return { permission, isSubscribed, isSupported, isLoading, pushError, subscribe, unsubscribe, sendTestPush };
 }

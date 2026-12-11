@@ -79,6 +79,7 @@ interface StudentReq {
   createdAt: string;
   paymentSenderAccount?: string | null;
   paymentMethodUsed?: string | null;
+  paymentScreenshotUrl?: string | null;
 }
 
 interface UserItem {
@@ -395,6 +396,7 @@ export default function AdminDashboardPage() {
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedPaymentScreenshot, setSelectedPaymentScreenshot] = useState<string | null>(null);
 
   // PDF upload state for workshops
   const [pdfUploadingWorkshopId, setPdfUploadingWorkshopId] = useState<string | null>(null);
@@ -755,6 +757,7 @@ export default function AdminDashboardPage() {
           createdAt: new Date(request.createdAt).toLocaleString("ar-EG"),
           paymentSenderAccount: request.paymentSenderAccount ?? null,
           paymentMethodUsed: request.paymentMethodUsed ?? null,
+          paymentScreenshotUrl: request.paymentScreenshotUrl ?? null,
         };
       }));
 
@@ -881,7 +884,21 @@ export default function AdminDashboardPage() {
   }
 
   useEffect(() => {
+    const syncTabFromUrl = () => {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      const valid = ["overview", "tutor-apps", "requests", "users", "golden-tutors", "disputes", "settings", "workshops", "payouts", "invoices"];
+      if (tab && valid.includes(tab)) {
+        setActiveTab(tab as any);
+      }
+    };
+    syncTabFromUrl();
+    const onNavTab = (e: any) => {
+      const t = e?.detail?.tab;
+      if (t) setActiveTab(t);
+    };
+    window.addEventListener("fz-navigate-tab", onNavTab);
     loadAdminData(false);
+    return () => window.removeEventListener("fz-navigate-tab", onNavTab);
   }, []);
 
   async function updatePayoutStatus(id: string, status: "APPROVED" | "REJECTED") {
@@ -1428,20 +1445,41 @@ export default function AdminDashboardPage() {
   }
 
   // Dispute resolution
-  function handleResolveDispute(reqId: string, resolution: "REFUND" | "PAY_TUTOR" | "SPLIT") {
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === reqId
-          ? { ...r, status: resolution === "REFUND" ? "CANCELLED" : "COMPLETED" }
-          : r
-      )
-    );
-    const labels = {
-      REFUND: "تم رد المبلغ كاملاً لحساب الطالب وإلغاء الجلسة.",
-      PAY_TUTOR: "تم تحويل المستحقات كاملة للمدرس وإغلاق النزاع.",
-      SPLIT: "تمت التسوية بنسبة 50/50 بين الطرفين بنجاح.",
-    };
-    triggerToast(`⚖️ ${labels[resolution]}`);
+  async function handleResolveDispute(reqId: string, resolution: "REFUND" | "PAY_TUTOR" | "SPLIT") {
+    const mappedResolution =
+      resolution === "REFUND"
+        ? "REFUND_STUDENT"
+        : resolution === "PAY_TUTOR"
+          ? "PAYOUT_TUTOR"
+          : "SPLIT";
+
+    try {
+      const res = await authFetch(`/admin/disputes/${reqId}/resolve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resolution: mappedResolution }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message ?? "تعذر تنفيذ قرار النزاع");
+      }
+
+      const nextStatus = resolution === "REFUND" ? "CANCELLED" : "COMPLETED";
+      setDisputeItems((prev) => prev.filter((d) => d.id !== reqId));
+      setRequests((prev) =>
+        prev.map((r) => (r.id === reqId ? { ...r, status: nextStatus } : r))
+      );
+
+      const labels = {
+        REFUND: "تم رد المبلغ كاملاً لحساب الطالب وإلغاء الجلسة.",
+        PAY_TUTOR: "تم تحويل المستحقات كاملة للمدرس وإغلاق النزاع.",
+        SPLIT: "تمت التسوية بنسبة 50/50 بين الطرفين بنجاح.",
+      };
+      triggerToast(`⚖️ ${labels[resolution]}`);
+    } catch (err: any) {
+      triggerToast(`⚠️ ${err?.message || "تعذر حفظ قرار النزاع على السيرفر"}`);
+    }
   }
 
   // Filtered queries
@@ -1504,6 +1542,34 @@ export default function AdminDashboardPage() {
             <img
               src={selectedCollegeCard}
               alt="كارنيه الكلية"
+              className="max-h-[80vh] w-full rounded-2xl object-contain bg-cream"
+            />
+          </div>
+        </div>
+      )}
+
+      {selectedPaymentScreenshot && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4"
+          onClick={() => setSelectedPaymentScreenshot(null)}
+        >
+          <div
+            className="relative w-full max-w-3xl rounded-3xl border border-sand bg-white p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-2 pb-2">
+              <span className="text-xs font-black text-ink">📷 إيصال التحويل المرفق (سكرين شوت)</span>
+              <button
+                type="button"
+                onClick={() => setSelectedPaymentScreenshot(null)}
+                className="rounded-full bg-cream px-3 py-1 text-xs font-black text-ink hover:bg-sand"
+              >
+                إغلاق
+              </button>
+            </div>
+            <img
+              src={selectedPaymentScreenshot}
+              alt="إيصال التحويل"
               className="max-h-[80vh] w-full rounded-2xl object-contain bg-cream"
             />
           </div>
@@ -2013,10 +2079,23 @@ export default function AdminDashboardPage() {
                               <div className="text-[11px] opacity-80 mt-0.5">
                                 بعد الموافقة، سيتمكن المدرس من بدء الغرفة الافتراضية ودخول الطالب فوراً.
                               </div>
-                              {(r.paymentSenderAccount || r.paymentMethodUsed) && (
-                                <div className="mt-2 text-xs font-bold text-amber-800 bg-amber-200/50 p-2 rounded-xl inline-block border border-amber-300/50">
-                                  تم التحويل من: <span className="font-mono tracking-widest">{r.paymentSenderAccount || 'غير محدد'}</span> 
-                                  {" "}({r.paymentMethodUsed === 'vodafone' ? 'فودافون كاش' : r.paymentMethodUsed === 'instapay' ? 'إنستاباي' : r.paymentMethodUsed || 'غير محدد'})
+                              {(r.paymentSenderAccount || r.paymentMethodUsed || r.paymentScreenshotUrl) && (
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                  {(r.paymentSenderAccount || r.paymentMethodUsed) && (
+                                    <div className="text-xs font-bold text-amber-800 bg-amber-200/50 p-2 rounded-xl inline-block border border-amber-300/50">
+                                      تم التحويل من: <span className="font-mono tracking-widest">{r.paymentSenderAccount || 'غير محدد'}</span> 
+                                      {" "}({r.paymentMethodUsed === 'vodafone' ? 'فودافون كاش' : r.paymentMethodUsed === 'instapay' ? 'إنستاباي' : r.paymentMethodUsed || 'غير محدد'})
+                                    </div>
+                                  )}
+                                  {r.paymentScreenshotUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedPaymentScreenshot(r.paymentScreenshotUrl!)}
+                                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-black text-amber-900 hover:bg-amber-50 transition"
+                                    >
+                                      📷 عرض إيصال الدفع
+                                    </button>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -2949,6 +3028,20 @@ export default function AdminDashboardPage() {
                               ) : (
                                 <span className="font-bold text-mint">مجانية</span>
                               )}
+                              {en.paymentSenderAccount && (
+                                <div className="text-[11px] font-mono text-ink/60 mt-0.5">
+                                  {en.paymentSenderAccount} ({en.paymentMethodUsed === 'vodafone' ? 'فودافون كاش' : 'إنستاباي'})
+                                </div>
+                              )}
+                              {en.paymentScreenshotUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedPaymentScreenshot(en.paymentScreenshotUrl)}
+                                  className="mt-1 inline-flex items-center gap-1 rounded-lg bg-lilac/10 px-2 py-0.5 text-[10px] font-black text-lilac hover:bg-lilac hover:text-white transition"
+                                >
+                                  📷 عرض الإيصال
+                                </button>
+                              )}
                             </td>
                             <td className="py-3.5 pr-2 text-xs text-ink/60">
                               {new Date(en.createdAt).toLocaleString("ar-EG")}
@@ -3112,6 +3205,7 @@ export default function AdminDashboardPage() {
                           <th className="pb-3">المبلغ</th>
                           <th className="pb-3">العمولة</th>
                           <th className="pb-3">رقم المحفظة / المرسل</th>
+                          <th className="pb-3">إيصال الدفع (سكرين شوت)</th>
                           <th className="pb-3">الإجراء</th>
                         </tr>
                       </thead>
@@ -3133,6 +3227,24 @@ export default function AdminDashboardPage() {
                                   </div>
                                 </div>
                               ) : "—"}
+                            </td>
+                            <td className="py-3">
+                              {inv.paymentScreenshotUrl ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedPaymentScreenshot(inv.paymentScreenshotUrl)}
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-sand bg-cream/60 px-2.5 py-1 text-[11px] font-black text-lilac hover:bg-lilac hover:text-white transition"
+                                >
+                                  <img
+                                    src={inv.paymentScreenshotUrl}
+                                    alt="إيصال"
+                                    className="h-6 w-6 rounded object-cover border border-sand"
+                                  />
+                                  عرض السكرين
+                                </button>
+                              ) : (
+                                <span className="text-xs text-ink/35">—</span>
+                              )}
                             </td>
                             <td className="py-3">
                               <button

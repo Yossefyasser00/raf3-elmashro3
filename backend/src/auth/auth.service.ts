@@ -96,7 +96,7 @@ export class AuthService {
           await this.pushService.sendToRole('ADMIN', {
             title: '📋 طلب انضمام مدرس جديد',
             body: `تقدّم ${user.fullName} للانضمام كمدرس على المنصة — راجع الطلب الآن`,
-            url: '/dashboard/admin',
+            url: '/dashboard/admin?tab=tutor-apps',
             tag: `tutor-app-${user.id}`,
             type: NotificationType.TUTOR_APPLICATION_STATUS,
           });

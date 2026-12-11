@@ -41,6 +41,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import NotificationBell from "@/components/NotificationBell";
+import { authFetch, compressImageToDataUrl } from "@/lib/api";
 
 interface TutorMatch {
   tutorId: string;
@@ -374,6 +375,20 @@ export default function StudentDashboardPage() {
   const [activeNav, setActiveNav] = useState<
     "overview" | "requests" | "groups" | "rewards" | "schedule" | "invoices"
   >("overview");
+
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    const valid = ["overview", "requests", "groups", "rewards", "schedule", "invoices"];
+    if (tab && valid.includes(tab)) {
+      setActiveNav(tab as any);
+    }
+    const onNavTab = (e: any) => {
+      const t = e?.detail?.tab;
+      if (t && valid.includes(t)) setActiveNav(t);
+    };
+    window.addEventListener("fz-navigate-tab", onNavTab);
+    return () => window.removeEventListener("fz-navigate-tab", onNavTab);
+  }, []);
   const [requests, setRequests] = useState<RequestItem[]>(INITIAL_REQUESTS);
   const [groupInvitations, setGroupInvitations] = useState<any[]>([]);
   const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null);
@@ -401,12 +416,15 @@ export default function StudentDashboardPage() {
   // Dispute Modal state
   const [disputeReq, setDisputeReq] = useState<RequestItem | null>(null);
   const [disputeReason, setDisputeReason] = useState("");
+  const [isSubmittingDispute, setIsSubmittingDispute] = useState(false);
 
   // Invoice & payment state
   const [workshopEnrollments, setWorkshopEnrollments] = useState<WorkshopEnrollmentItem[]>([]);
   const [paymentModalReq, setPaymentModalReq] = useState<{ reqId: string; negId: string; amount: number; tutorName: string; subject: string } | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"instapay" | "vodafone" | "card">("instapay");
   const [paymentAccount, setPaymentAccount] = useState("");
+  const [paymentScreenshot, setPaymentScreenshot] = useState<string | null>(null);
+  const [isCompressingShot, setIsCompressingShot] = useState(false);
   const [sessionCouponInput, setSessionCouponInput] = useState("");
   const [appliedSessionCoupon, setAppliedSessionCoupon] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
@@ -717,6 +735,7 @@ export default function StudentDashboardPage() {
         });
         setPaymentSuccess(false);
         setPaymentAccount("");
+        setPaymentScreenshot(null);
         setPaymentMethod("instapay");
         setAppliedSessionCoupon(discountCoupon ? discountCoupon.code : null);
         setSessionCouponInput(discountCoupon ? discountCoupon.code : "");
@@ -733,41 +752,40 @@ export default function StudentDashboardPage() {
     e.preventDefault();
     if (!paymentModalReq) return;
     setIsSubmittingPayment(true);
-    const token = localStorage.getItem("fz_token");
     try {
-      if (token) {
-        const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
-        const senderInfo = appliedSessionCoupon
-          ? `${paymentAccount.trim()} [كوبون خصم: ${appliedSessionCoupon} -50 ج.م]`
-          : paymentAccount.trim();
+      const senderInfo = appliedSessionCoupon
+        ? `${paymentAccount.trim()} [كوبون خصم: ${appliedSessionCoupon} -50 ج.م]`
+        : paymentAccount.trim();
 
-        await fetch(`${apiBase}/api/v1/requests/${paymentModalReq.reqId}/confirm-payment`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            senderAccount: senderInfo,
-            method: paymentMethod,
-          }),
-        });
+      const res = await authFetch(`/requests/${paymentModalReq.reqId}/confirm-payment`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          senderAccount: senderInfo,
+          method: paymentMethod,
+          screenshotUrl: paymentScreenshot || undefined,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message ?? "تعذر إرسال إثبات الدفع");
       }
 
-      // Mark request as PAYMENT_PENDING locally
       setRequests(prev => prev.map(r =>
         r.id === paymentModalReq.reqId
           ? { ...r, status: "PAYMENT_PENDING", statusLabel: "قيد المراجعة — في انتظار تأكيد الإدارة للدفع ⏳" }
           : r
       ));
       setPaymentSuccess(true);
+      setPaymentScreenshot(null);
       triggerToast("⏳ تم إرسال إثبات التحويل! سيتم تفعيل الجلسة فور تأكيد الإدارة للدفع.");
       setTimeout(() => {
         setPaymentModalReq(null);
         setPaymentSuccess(false);
       }, 3000);
-    } catch {
-      triggerToast("تعذر تأكيد الدفع، حاول مجدداً");
+    } catch (err: any) {
+      triggerToast(err?.message || "تعذر تأكيد الدفع، حاول مجدداً");
     } finally {
       setIsSubmittingPayment(false);
     }
@@ -826,21 +844,19 @@ export default function StudentDashboardPage() {
   // Open Dispute
   async function handleOpenDispute() {
     if (!disputeReq) return;
-    const token = localStorage.getItem("fz_token");
-    if (!token) return;
+    const cleanReason = disputeReason.trim();
+    if (!cleanReason) {
+      triggerToast("⚠️ يرجى كتابة تفاصيل الشكوى أولاً");
+      return;
+    }
 
+    setIsSubmittingDispute(true);
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/requests/${disputeReq.id}/dispute`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ reason: disputeReason }),
-        }
-      );
+      const res = await authFetch(`/requests/${disputeReq.id}/dispute`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: cleanReason }),
+      });
 
       if (res.ok) {
         setRequests((prev) =>
@@ -851,14 +867,16 @@ export default function StudentDashboardPage() {
           )
         );
         triggerToast("⚠️ تم تصعيد الشكوى لإدارة فك زنقة وسيتم التواصل معك وحفظ حقك المالي.");
+        setDisputeReq(null);
+        setDisputeReason("");
       } else {
-        triggerToast("⚠️ حدث خطأ أثناء إرسال الشكوى");
+        const err = await res.json().catch(() => ({}));
+        triggerToast(`⚠️ ${err?.message || "حدث خطأ أثناء إرسال الشكوى"}`);
       }
-    } catch {
-      triggerToast("⚠️ تعذر الاتصال بالخادم");
+    } catch (err: any) {
+      triggerToast(`⚠️ ${err?.message || "تعذر الاتصال بالخادم"}`);
     } finally {
-      setDisputeReq(null);
-      setDisputeReason("");
+      setIsSubmittingDispute(false);
     }
   }
 
@@ -2789,9 +2807,10 @@ export default function StudentDashboardPage() {
               </button>
               <button
                 onClick={handleOpenDispute}
-                className="rounded-full bg-red-500 px-5 py-2 text-xs font-black text-white hover:bg-red-600 shadow"
+                disabled={isSubmittingDispute || !disputeReason.trim()}
+                className="rounded-full bg-red-500 px-5 py-2 text-xs font-black text-white hover:bg-red-600 shadow disabled:opacity-50"
               >
-                إرسال الشكوى للإدارة
+                {isSubmittingDispute ? "جاري الإرسال..." : "إرسال الشكوى للإدارة"}
               </button>
             </div>
           </div>
@@ -2983,6 +3002,46 @@ export default function StudentDashboardPage() {
                     onChange={(e) => setPaymentAccount(e.target.value)}
                     className="w-full rounded-2xl border border-sand bg-cream/40 p-3 text-xs font-semibold text-ink outline-none transition focus:border-coral"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-ink mb-1">
+                    📷 صورة إيصال التحويل (سكرين شوت — اختياري لتسريع التأكيد):
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setIsCompressingShot(true);
+                      try {
+                        const dataUrl = await compressImageToDataUrl(file);
+                        setPaymentScreenshot(dataUrl);
+                      } catch {
+                        triggerToast("⚠️ تعذر قراءة الصورة المختارة");
+                      } finally {
+                        setIsCompressingShot(false);
+                      }
+                    }}
+                    className="w-full rounded-2xl border border-dashed border-sand bg-cream/30 p-2.5 text-xs text-ink/70 file:ml-3 file:rounded-xl file:border-0 file:bg-coral/15 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-coral"
+                  />
+                  {isCompressingShot && (
+                    <p className="mt-1 text-[11px] font-bold text-ink/50">جاري تجهيز الصورة...</p>
+                  )}
+                  {paymentScreenshot && (
+                    <div className="mt-2 flex items-center gap-3 rounded-2xl border border-mint/40 bg-mint/5 p-2">
+                      <img src={paymentScreenshot} alt="إيصال التحويل" className="h-14 w-14 rounded-xl object-cover border border-sand" />
+                      <div className="flex-1 text-[11px] font-bold text-mint">✓ تم إرفاق سكرين شوت التحويل</div>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentScreenshot(null)}
+                        className="rounded-lg bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-600 hover:bg-red-100"
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-2 flex gap-2">

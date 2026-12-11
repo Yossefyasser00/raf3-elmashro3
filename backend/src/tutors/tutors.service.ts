@@ -91,7 +91,7 @@ export class TutorsService {
       await this.pushService.sendToRole('ADMIN', {
         title: '📋 طلب انضمام مدرس جديد',
         body: `${dto.universityName || 'مدرس'} قدّم طلب انضمام للمنصة`,
-        url: '/dashboard/admin',
+        url: '/dashboard/admin?tab=tutor-apps',
         tag: 'tutor-application',
       });
     } catch {}

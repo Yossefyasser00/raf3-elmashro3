@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { NegotiationStatus, RequestStatus } from '@prisma/client';
+import { NegotiationStatus, NotificationType, RequestStatus } from '@prisma/client';
 import { PrismaService } from '../config/prisma.service';
 import { TutorRankingService } from '../tutors/tutor-ranking.service';
 import { assertValidTransition } from './request-status.state-machine';
@@ -79,7 +79,7 @@ export class RequestsService {
           await this.pushService.sendToUser(user.id, {
             title: '👥 دعوة للانضمام لجلسة جماعية',
             body: `الطالب @${request.student.username || request.student.fullName} دعاك للانضمام إلى جلسة جماعية: "${request.description.slice(0, 40)}..."`,
-            url: '/dashboard/student',
+            url: '/dashboard/student?tab=groups',
             tag: `group-invite-${request.id}`,
           });
         } catch {}
@@ -404,7 +404,7 @@ export class RequestsService {
         body: isDirectAcceptance
           ? `وافق مدرس على طلبك بالسعر المعروض (${dto.proposedAmountEGP} ج.م) — ادخل الآن للتأكيد`
           : `مدرس قدّم عرض سعر جديد (${dto.proposedAmountEGP} ج.م) — راجعه الآن`,
-        url: '/dashboard/student',
+        url: '/dashboard/student?tab=requests',
         tag: `negotiation-${requestId}`,
       });
     } catch {}
@@ -486,7 +486,7 @@ export class RequestsService {
         await this.pushService.sendToUser(negotiation.tutorId, {
           title: '❌ لم يتم قبول عرضك',
           body: `الطالب لم يقبل عرض السعر (${negotiation.proposedAmountEGP} ج.م)`,
-          url: '/dashboard/tutor',
+          url: '/dashboard/tutor?tab=leads',
           tag: `negotiation-rejected-${requestId}`,
         });
       } catch {}
@@ -563,7 +563,7 @@ export class RequestsService {
       await this.pushService.sendToUser(negotiation.tutorId, {
         title: '🎉 تم قبول عرضك!',
         body: `الطالب وافق على عرض السعر (${negotiation.proposedAmountEGP} ج.م) وتم اختيارك للجلسة!`,
-        url: '/dashboard/tutor',
+        url: '/dashboard/tutor?tab=bookings',
         tag: `negotiation-accepted-${requestId}`,
       });
     } catch {}
@@ -572,16 +572,22 @@ export class RequestsService {
   }
 
   // Student confirms payment for session -> Moves to PAYMENT_PENDING (awaiting Admin verification)
-  async confirmPayment(requestId: string, studentId: string, senderAccount?: string, method?: string) {
+  async confirmPayment(
+    requestId: string,
+    studentId: string,
+    senderAccount?: string,
+    method?: string,
+    screenshotUrl?: string,
+  ) {
     const request = await this.getOwnedRequest(requestId, studentId);
     if (request.status === RequestStatus.TUTOR_SELECTED) {
-      // Save sender account info first
-      if (senderAccount || method) {
+      if (senderAccount || method || screenshotUrl) {
         await this.prisma.request.update({
           where: { id: requestId },
           data: {
-            paymentSenderAccount: senderAccount ?? null,
-            paymentMethodUsed: method ?? null,
+            ...(senderAccount !== undefined ? { paymentSenderAccount: senderAccount ?? null } : {}),
+            ...(method !== undefined ? { paymentMethodUsed: method ?? null } : {}),
+            ...(screenshotUrl !== undefined ? { paymentScreenshotUrl: screenshotUrl ?? null } : {}),
           },
         });
       }
@@ -592,6 +598,16 @@ export class RequestsService {
         studentId,
         `Student submitted payment transfer proof via ${method ?? 'unknown'} from ${senderAccount ?? 'unknown'}, awaiting admin verification`,
       );
+
+      try {
+        await this.pushService.sendToRole('ADMIN', {
+          title: '💳 إثبات دفع جديد لحصة',
+          body: `طالب أرسل إثبات دفع (${method === 'vodafone' ? 'فودافون كاش' : 'إنستاباي'}${senderAccount ? ` - ${senderAccount}` : ''}) بانتظار التأكيد`,
+          url: '/dashboard/admin?tab=requests',
+          tag: `session-payment-${requestId}`,
+          type: NotificationType.PAYMENT_CONFIRMED,
+        });
+      } catch {}
     }
     return this.prisma.request.findUnique({
       where: { id: requestId },
@@ -895,7 +911,7 @@ export class RequestsService {
         await this.pushService.sendToUser(tutorProfile.userId, {
           title: '⭐ تقييم جديد من الطالب',
           body: `الطالب قيّم جلستك بـ ${dto.overallRating}/5 نجوم${dto.comment ? `: "${dto.comment}"` : ''}`,
-          url: '/dashboard/tutor',
+          url: '/dashboard/tutor?tab=reviews',
           tag: `rating-${requestId}`,
         });
       }
@@ -904,16 +920,63 @@ export class RequestsService {
     return result;
   }
 
-  async openDispute(requestId: string, studentId: string, reason: string) {
-    const request = await this.getOwnedRequest(requestId, studentId);
+  async openDispute(requestId: string, actorId: string, reason: string) {
+    const cleanReason = (reason ?? '').trim();
+    if (!cleanReason) {
+      throw new BadRequestException('يرجى كتابة سبب الشكوى أو المشكلة بالتفصيل');
+    }
+
+    const request = await this.prisma.request.findUnique({
+      where: { id: requestId },
+      include: {
+        booking: {
+          include: { tutor: { select: { userId: true } } },
+        },
+        student: { select: { fullName: true } },
+      },
+    });
+    if (!request) {
+      throw new NotFoundException('الطلب غير موجود');
+    }
+
+    const isStudent = request.studentId === actorId;
+    const isAssignedTutor = request.booking?.tutor?.userId === actorId;
+    if (!isStudent && !isAssignedTutor) {
+      throw new ForbiddenException('غير مصرح لك بتقديم شكوى على هذا الطلب');
+    }
+
+    if (request.status === RequestStatus.DISPUTED) {
+      throw new BadRequestException('تم فتح شكوى بالفعل لهذا الطلب وجارٍ مراجعتها من الإدارة');
+    }
+
     assertValidTransition(request.status, RequestStatus.DISPUTED);
-    return this.transition(
+    const updated = await this.transition(
       request.id,
       request.status,
       RequestStatus.DISPUTED,
-      studentId,
-      reason,
+      actorId,
+      cleanReason,
     );
+
+    try {
+      await this.pushService.sendToRole('ADMIN', {
+        title: '⚠️ شكوى / نزاع جديد',
+        body: `${isStudent ? `الطالب ${request.student?.fullName || ''}` : 'المدرس'} أرسل شكوى: "${cleanReason.slice(0, 70)}"`,
+        url: '/dashboard/admin?tab=disputes',
+        tag: `dispute-${requestId}`,
+      });
+
+      if (isStudent && request.booking?.tutor?.userId) {
+        await this.pushService.sendToUser(request.booking.tutor.userId, {
+          title: '⚠️ تم فتح نزاع على جلسة',
+          body: `قام الطالب بفتح مراجعة لدى الإدارة بخصوص إحدى الجلسات`,
+          url: '/dashboard/tutor?tab=bookings',
+          tag: `dispute-tutor-${requestId}`,
+        });
+      }
+    } catch {}
+
+    return updated;
   }
 
   async cancel(requestId: string, actorId: string, reason?: string) {

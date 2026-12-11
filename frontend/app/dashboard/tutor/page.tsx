@@ -343,6 +343,23 @@ export default function TutorDashboardPage() {
 
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"overview" | "leads" | "bookings" | "reviews" | "earnings" | "workshops" | "profile" | "invoices">("overview");
+
+  useEffect(() => {
+    const syncTabFromUrl = () => {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      const valid = ["overview", "leads", "bookings", "reviews", "earnings", "workshops", "profile", "invoices"];
+      if (tab && valid.includes(tab)) {
+        setActiveTab(tab as any);
+      }
+    };
+    syncTabFromUrl();
+    const onNavTab = (e: any) => {
+      const t = e?.detail?.tab;
+      if (t) setActiveTab(t);
+    };
+    window.addEventListener("fz-navigate-tab", onNavTab);
+    return () => window.removeEventListener("fz-navigate-tab", onNavTab);
+  }, []);
   const [leads, setLeads] = useState<LeadItem[]>(INITIAL_LEADS);
   const [bookings, setBookings] = useState<BookingItem[]>(INITIAL_BOOKINGS);
   const [payoutRequests, setPayoutRequests] = useState<PayoutRequestItem[]>([]);

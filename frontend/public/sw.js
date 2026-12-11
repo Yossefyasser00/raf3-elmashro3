@@ -1,7 +1,7 @@
 // Service Worker for Push Notifications — فك زنقة
 self.addEventListener('push', (event) => {
   if (!event.data) return;
-  
+
   let data;
   try {
     data = event.data.json();
@@ -29,19 +29,30 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  
-  const url = event.notification.data?.url || '/';
-  
+
+  const rawUrl = event.notification.data?.url || '/';
+  const targetUrl = new URL(rawUrl, self.location.origin).href;
+
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+    (async () => {
+      const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of windowClients) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) {
-          client.navigate(url);
-          return client.focus();
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          try {
+            await client.focus();
+            if ('navigate' in client) {
+              await client.navigate(targetUrl);
+            }
+            return;
+          } catch {
+            // fall through to openWindow
+          }
         }
       }
-      return clients.openWindow(url);
-    })
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })()
   );
 });
 
