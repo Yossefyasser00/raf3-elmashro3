@@ -89,6 +89,62 @@ export class AdminService {
     };
   }
 
+  /**
+   * Combined resilient dashboard payload in a single serverless invocation
+   * so the admin UI avoids 9 parallel cold-start DB spikes and degrades
+   * gracefully per section if any single query hits a transient error.
+   */
+  async getDashboardData() {
+    const partialFailures: string[] = [];
+    const safe = async <T>(name: string, fn: () => Promise<T>, fallback: T): Promise<T> => {
+      try {
+        return await fn();
+      } catch (err) {
+        console.error(`[AdminDashboard] section "${name}" failed:`, err);
+        partialFailures.push(name);
+        return fallback;
+      }
+    };
+
+    const applications = await safe('applications', () => this.getTutorApplications(), []);
+    const requests = await safe('requests', () => this.getAllRequests(), []);
+    const users = await safe('users', () => this.getUsers(), []);
+    const disputes = await safe('disputes', () => this.getDisputedRequests(), []);
+    const commission = await safe(
+      'commission',
+      async () => {
+        const [commissionPercent, inPersonSurchargePct, locations] = await Promise.all([
+          this.settings.getNumber('COMMISSION_PERCENT'),
+          this.settings.getNumber('IN_PERSON_SURCHARGE_PCT'),
+          this.settings.getLocations(),
+        ]);
+        return { commissionPercent, inPersonSurchargePct, locations };
+      },
+      { commissionPercent: 20, inPersonSurchargePct: 5, locations: [] },
+    );
+    const payouts = await safe('payouts', () => this.getPayouts(), []);
+    const workshops = await safe('workshops', () => this.getWorkshops(), []);
+    const invoices = await safe(
+      'invoices',
+      () => this.getAllInvoices(),
+      { invoices: [], totalRevenue: 0, totalCommission: 0 },
+    );
+    const enrollments = await safe('enrollments', () => this.getAllWorkshopEnrollments(), []);
+
+    return {
+      applications,
+      requests,
+      users,
+      disputes,
+      commission,
+      payouts,
+      workshops,
+      invoices,
+      enrollments,
+      partialFailures,
+    };
+  }
+
   // ------------------------------------------------------------
   // 2. TEACHER APPLICATIONS (ACCEPT / REJECT / REQUEST CHANGES)
   // ------------------------------------------------------------

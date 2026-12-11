@@ -37,6 +37,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import NotificationBell from "@/components/NotificationBell";
+import { authFetch, SessionExpiredError } from "@/lib/api";
 
 interface InPersonLocation {
   id: string;
@@ -392,6 +393,8 @@ export default function AdminDashboardPage() {
   const [uploadStatus, setUploadStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
   const [uploadMessage, setUploadMessage] = useState<string>("");
   const [savedToast, setSavedToast] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // PDF upload state for workshops
   const [pdfUploadingWorkshopId, setPdfUploadingWorkshopId] = useState<string | null>(null);
@@ -621,189 +624,264 @@ export default function AdminDashboardPage() {
     );
   }
 
-  useEffect(() => {
-    async function loadAdminData() {
-      const token = localStorage.getItem("fz_token");
-      if (!token) {
-        window.location.href = "/login";
-        return;
+  async function loadAdminData(showFeedback = false) {
+    const token = localStorage.getItem("fz_token");
+    const refresh = localStorage.getItem("fz_refresh");
+    if (!token && !refresh) {
+      window.location.href = "/login";
+      return;
+    }
+
+    setIsRefreshing(true);
+    setLoadError(null);
+
+    const getJson = async (path: string) => {
+      const response = await authFetch(path);
+      if (!response.ok) throw new Error(`Admin request failed: ${path} (${response.status})`);
+      return response.json();
+    };
+
+    try {
+      let bundle: any = null;
+      try {
+        const dashRes = await authFetch("/admin/dashboard");
+        if (dashRes.ok) {
+          bundle = await dashRes.json();
+        }
+      } catch (err) {
+        if (err instanceof SessionExpiredError) throw err;
       }
 
-      const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
-      const headers = { Authorization: `Bearer ${token}` };
-      const get = (path: string) =>
-        fetch(`${apiBase}/api/v1/admin/${path}`, { headers }).then(async (response) => {
-          if (!response.ok) throw new Error(`Admin request failed: ${path}`);
-          return response.json();
-        });
+      let applications: any[] = [];
+      let allRequests: any[] = [];
+      let allUsers: any[] = [];
+      let disputes: any[] = [];
+      let commission: any = null;
+      let payoutRequests: any[] = [];
+      let allWorkshops: any[] = [];
+      let invoicesData: any = null;
+      let enrollmentsData: any[] = [];
+      let failedSections: string[] = [];
 
-      try {
-        const [applications, allRequests, allUsers, disputes, commission, payoutRequests, allWorkshops, invoicesData, enrollmentsData] = await Promise.all([
-          get("tutor-applications"),
-          get("requests"),
-          get("users"),
-          get("disputes"),
-          get("settings/commission"),
-          fetch(`${apiBase}/api/v1/payouts`, { headers }).then(async (response) => {
-            if (!response.ok) throw new Error("Admin payouts request failed");
-            return response.json();
-          }),
-          get("workshops"),
-          get("invoices"),
-          get("workshop-enrollments"),
+      if (bundle) {
+        applications = Array.isArray(bundle.applications) ? bundle.applications : [];
+        allRequests = Array.isArray(bundle.requests) ? bundle.requests : [];
+        allUsers = Array.isArray(bundle.users) ? bundle.users : [];
+        disputes = Array.isArray(bundle.disputes) ? bundle.disputes : [];
+        commission = bundle.commission ?? null;
+        payoutRequests = Array.isArray(bundle.payouts) ? bundle.payouts : [];
+        allWorkshops = Array.isArray(bundle.workshops) ? bundle.workshops : [];
+        invoicesData = bundle.invoices ?? null;
+        enrollmentsData = Array.isArray(bundle.enrollments) ? bundle.enrollments : [];
+        failedSections = Array.isArray(bundle.partialFailures) ? bundle.partialFailures : [];
+      } else {
+        const settled = await Promise.allSettled([
+          getJson("/admin/tutor-applications"),
+          getJson("/admin/requests"),
+          getJson("/admin/users"),
+          getJson("/admin/disputes"),
+          getJson("/admin/settings/commission"),
+          getJson("/payouts"),
+          getJson("/admin/workshops"),
+          getJson("/admin/invoices"),
+          getJson("/admin/workshop-enrollments"),
         ]);
 
-        setApps(applications.map((application: any): TeacherApp => ({
-          id: application.id,
-          name: application.user?.fullName ?? "مدرس بدون اسم",
-          email: application.user?.email ?? "",
-          phone: application.user?.phone ?? "",
-          university: application.universityName ?? "غير محدد",
-          faculty: application.facultyName ?? "غير محدد",
-          experience: application.experienceSummary ?? "لم يضف خبرة بعد",
-          introVideoUrl: application.introVideoUrl ?? undefined,
-          preferredMode: application.preferredMode,
-          status: application.status,
-          statusLabel: application.status === "PENDING"
-            ? "قيد المراجعة"
-            : application.status === "UNDER_REVIEW"
-              ? "تحت المراجعة"
-              : application.status === "ACCEPTED"
-                ? "مقبول ومعتمد"
-                : application.status === "REJECTED"
-                  ? "مرفوض"
-                  : "يحتاج تعديلات",
-          submittedAt: new Date(application.createdAt).toLocaleString("ar-EG"),
-        })));
-
-        setRequests(allRequests.map((request: any): StudentReq => {
-          const { subject, topic, faculty, university } = extractRequestMetadata(request);
-          return {
-            id: request.id,
-            studentName: request.student?.fullName ?? "طالب غير معروف",
-            studentEmail: request.student?.email ?? "",
-            university: university || request.university?.name || "غير محددة",
-            faculty: faculty || request.faculty?.name || "غير محددة",
-            subject,
-            topic,
-            description: request.description,
-            mode: request.teachingMode,
-            budget: request.budgetEGP ?? 0,
-            urgency: request.urgency,
-            status: request.status,
-            selectedTutor: request.booking?.tutor?.user?.fullName,
-            createdAt: new Date(request.createdAt).toLocaleString("ar-EG"),
-            paymentSenderAccount: request.paymentSenderAccount ?? null,
-            paymentMethodUsed: request.paymentMethodUsed ?? null,
-          };
-        }));
-
-        setUsers(allUsers.map((user: any): UserItem => {
-          const roles = user.roles?.map((item: any) => item.role) ?? [];
-          const role = roles.includes("ADMIN") ? "ADMIN" : roles.includes("TUTOR") ? "TUTOR" : "STUDENT";
-          return {
-            id: user.id,
-            name: user.fullName,
-            email: user.email,
-            phone: user.phone ?? "",
-            role,
-            isActive: user.isActive,
-            joinedAt: new Date(user.createdAt).toLocaleString("ar-EG"),
-            collegeCardFileName: user.studentProfile?.collegeCardFileName ?? null,
-            tutorProfile: user.tutorProfile ? {
-              id: user.tutorProfile.id,
-              bio: user.tutorProfile.bio ?? "",
-              priceMinEGP: user.tutorProfile.priceMinEGP ?? null,
-              priceMaxEGP: user.tutorProfile.priceMaxEGP ?? null,
-              teachingMode: user.tutorProfile.teachingMode,
-              isFeaturedOnHome: user.tutorProfile.isFeaturedOnHome,
-            } : undefined,
-          };
-        }));
-
-        setPayouts(payoutRequests.map((payout: any): PayoutItem => ({
-          id: payout.id,
-          tutorName: payout.tutor?.fullName ?? "مدرس غير معروف",
-          tutorEmail: payout.tutor?.email ?? "",
-          amountEGP: payout.amountEGP,
-          paymentMethod: payout.paymentMethod,
-          accountDetails: payout.accountDetails,
-          status: payout.status,
-          createdAt: new Date(payout.createdAt).toLocaleString("ar-EG"),
-        })));
-
-        setWorkshops(allWorkshops.map((workshop: any): WorkshopItem => ({
-          id: workshop.id,
-          title: workshop.title,
-          description: workshop.description ?? "",
-          type: workshop.type,
-          priceEGP: workshop.priceEGP ?? 0,
-          startsAt: workshop.startsAt,
-          endsAt: workshop.endsAt,
-          capacity: workshop.capacity ?? 0,
-          status: workshop.status,
-          isFeaturedOnHome: workshop.isFeaturedOnHome,
-          tutorName: workshop.tutor?.fullName ?? "غير معروف",
-          tutorEmail: workshop.tutor?.email ?? "",
-          youtubeVideoId: workshop.youtubeVideoId ?? undefined,
-          thumbnailUrl: workshop.thumbnailUrl ?? undefined,
-        })));
-
-        if (enrollmentsData) {
-          setWorkshopEnrollments(enrollmentsData);
+        for (const r of settled) {
+          if (r.status === "rejected" && r.reason instanceof SessionExpiredError) {
+            throw r.reason;
+          }
         }
 
-        if (invoicesData) {
-          setInvoices(invoicesData.invoices ?? []);
-          setTotalRevenue(invoicesData.totalRevenue ?? 0);
-          setTotalCommission(invoicesData.totalCommission ?? 0);
-        }
+        const keys = ["applications", "requests", "users", "disputes", "commission", "payouts", "workshops", "invoices", "enrollments"];
+        settled.forEach((r, idx) => {
+          if (r.status === "rejected") failedSections.push(keys[idx]);
+        });
 
+        if (settled[0].status === "fulfilled") applications = settled[0].value ?? [];
+        if (settled[1].status === "fulfilled") allRequests = settled[1].value ?? [];
+        if (settled[2].status === "fulfilled") allUsers = settled[2].value ?? [];
+        if (settled[3].status === "fulfilled") disputes = settled[3].value ?? [];
+        if (settled[4].status === "fulfilled") commission = settled[4].value ?? null;
+        if (settled[5].status === "fulfilled") payoutRequests = settled[5].value ?? [];
+        if (settled[6].status === "fulfilled") allWorkshops = settled[6].value ?? [];
+        if (settled[7].status === "fulfilled") invoicesData = settled[7].value ?? null;
+        if (settled[8].status === "fulfilled") enrollmentsData = settled[8].value ?? [];
+
+        if (failedSections.length === settled.length) {
+          throw new Error("All admin endpoints failed");
+        }
+      }
+
+      setApps(applications.map((application: any): TeacherApp => ({
+        id: application.id,
+        name: application.user?.fullName ?? "مدرس بدون اسم",
+        email: application.user?.email ?? "",
+        phone: application.user?.phone ?? "",
+        university: application.universityName ?? "غير محدد",
+        faculty: application.facultyName ?? "غير محدد",
+        experience: application.experienceSummary ?? "لم يضف خبرة بعد",
+        introVideoUrl: application.introVideoUrl ?? undefined,
+        preferredMode: application.preferredMode,
+        status: application.status,
+        statusLabel: application.status === "PENDING"
+          ? "قيد المراجعة"
+          : application.status === "UNDER_REVIEW"
+            ? "تحت المراجعة"
+            : application.status === "ACCEPTED"
+              ? "مقبول ومعتمد"
+              : application.status === "REJECTED"
+                ? "مرفوض"
+                : "يحتاج تعديلات",
+        submittedAt: new Date(application.createdAt).toLocaleString("ar-EG"),
+      })));
+
+      setRequests(allRequests.map((request: any): StudentReq => {
+        const { subject, topic, faculty, university } = extractRequestMetadata(request);
+        return {
+          id: request.id,
+          studentName: request.student?.fullName ?? "طالب غير معروف",
+          studentEmail: request.student?.email ?? "",
+          university: university || request.university?.name || "غير محددة",
+          faculty: faculty || request.faculty?.name || "غير محددة",
+          subject,
+          topic,
+          description: request.description,
+          mode: request.teachingMode,
+          budget: request.budgetEGP ?? 0,
+          urgency: request.urgency,
+          status: request.status,
+          selectedTutor: request.booking?.tutor?.user?.fullName,
+          createdAt: new Date(request.createdAt).toLocaleString("ar-EG"),
+          paymentSenderAccount: request.paymentSenderAccount ?? null,
+          paymentMethodUsed: request.paymentMethodUsed ?? null,
+        };
+      }));
+
+      setUsers(allUsers.map((user: any): UserItem => {
+        const roles = user.roles?.map((item: any) => item.role) ?? [];
+        const role = roles.includes("ADMIN") ? "ADMIN" : roles.includes("TUTOR") ? "TUTOR" : "STUDENT";
+        return {
+          id: user.id,
+          name: user.fullName,
+          email: user.email,
+          phone: user.phone ?? "",
+          role,
+          isActive: user.isActive,
+          joinedAt: new Date(user.createdAt).toLocaleString("ar-EG"),
+          collegeCardFileName: user.studentProfile?.collegeCardFileName ?? null,
+          tutorProfile: user.tutorProfile ? {
+            id: user.tutorProfile.id,
+            bio: user.tutorProfile.bio ?? "",
+            priceMinEGP: user.tutorProfile.priceMinEGP ?? null,
+            priceMaxEGP: user.tutorProfile.priceMaxEGP ?? null,
+            teachingMode: user.tutorProfile.teachingMode,
+            isFeaturedOnHome: user.tutorProfile.isFeaturedOnHome,
+          } : undefined,
+        };
+      }));
+
+      setPayouts(payoutRequests.map((payout: any): PayoutItem => ({
+        id: payout.id,
+        tutorName: payout.tutor?.fullName ?? "مدرس غير معروف",
+        tutorEmail: payout.tutor?.email ?? "",
+        amountEGP: payout.amountEGP,
+        paymentMethod: payout.paymentMethod,
+        accountDetails: payout.accountDetails,
+        status: payout.status,
+        createdAt: new Date(payout.createdAt).toLocaleString("ar-EG"),
+      })));
+
+      setWorkshops(allWorkshops.map((workshop: any): WorkshopItem => ({
+        id: workshop.id,
+        title: workshop.title,
+        description: workshop.description ?? "",
+        type: workshop.type,
+        priceEGP: workshop.priceEGP ?? 0,
+        startsAt: workshop.startsAt,
+        endsAt: workshop.endsAt,
+        capacity: workshop.capacity ?? 0,
+        status: workshop.status,
+        isFeaturedOnHome: workshop.isFeaturedOnHome,
+        tutorName: workshop.tutor?.fullName ?? "غير معروف",
+        tutorEmail: workshop.tutor?.email ?? "",
+        youtubeVideoId: workshop.youtubeVideoId ?? undefined,
+        thumbnailUrl: workshop.thumbnailUrl ?? undefined,
+      })));
+
+      if (enrollmentsData) {
+        setWorkshopEnrollments(enrollmentsData);
+      }
+
+      if (invoicesData) {
+        setInvoices(invoicesData.invoices ?? []);
+        setTotalRevenue(invoicesData.totalRevenue ?? 0);
+        setTotalCommission(invoicesData.totalCommission ?? 0);
+      }
+
+      if (commission) {
         setCommissionPct(commission.commissionPercent ?? 20);
         setInPersonSurcharge(commission.inPersonSurchargePct ?? 5);
         if (commission.locations && Array.isArray(commission.locations)) {
           setInPersonLocations(commission.locations);
         }
-        // Store raw disputes data for the disputes tab (mapped to StudentReq format)
-        setDisputeItems(disputes.map((d: any) => {
-          const { subject, topic } = extractRequestMetadata(d);
-          // Get dispute reason from the latest statusHistory entry
-          const disputeReason = d.statusHistory
-            ?.find((h: any) => h.toStatus === "DISPUTED")?.reason ?? "";
-          return {
-            id: d.id,
-            studentName: d.student?.fullName ?? "طالب غير معروف",
-            studentEmail: d.student?.email ?? "",
-            university: d.university?.name ?? "غير محددة",
-            faculty: d.faculty?.name ?? "غير محددة",
-            subject,
-            topic,
-            description: disputeReason || d.description,
-            mode: d.teachingMode,
-            budget: d.budgetEGP ?? 0,
-            urgency: d.urgency,
-            status: "DISPUTED",
-            selectedTutor: d.booking?.tutor?.user?.fullName ?? null,
-            createdAt: new Date(d.createdAt).toLocaleString("ar-EG"),
-            paymentSenderAccount: d.paymentSenderAccount ?? null,
-            paymentMethodUsed: d.paymentMethodUsed ?? null,
-          };
-        }));
-        // Also mark these in the requests list for status display
-        if (disputes.length > 0) {
-          setRequests((current) => {
-            const disputeIds = new Set(disputes.map((item: any) => item.id));
-            return current.map((request) => disputeIds.has(request.id)
-              ? { ...request, status: "DISPUTED" }
-              : request);
-          });
-        }
-      } catch {
-        triggerToast("تعذر تحميل بيانات الإدارة من السيرفر");
       }
-    }
 
-    loadAdminData();
+      setDisputeItems(disputes.map((d: any) => {
+        const { subject, topic } = extractRequestMetadata(d);
+        const disputeReason = d.statusHistory
+          ?.find((h: any) => h.toStatus === "DISPUTED")?.reason ?? "";
+        return {
+          id: d.id,
+          studentName: d.student?.fullName ?? "طالب غير معروف",
+          studentEmail: d.student?.email ?? "",
+          university: d.university?.name ?? "غير محددة",
+          faculty: d.faculty?.name ?? "غير محددة",
+          subject,
+          topic,
+          description: disputeReason || d.description,
+          mode: d.teachingMode,
+          budget: d.budgetEGP ?? 0,
+          urgency: d.urgency,
+          status: "DISPUTED",
+          selectedTutor: d.booking?.tutor?.user?.fullName ?? null,
+          createdAt: new Date(d.createdAt).toLocaleString("ar-EG"),
+          paymentSenderAccount: d.paymentSenderAccount ?? null,
+          paymentMethodUsed: d.paymentMethodUsed ?? null,
+        };
+      }));
+
+      if (disputes.length > 0) {
+        setRequests((current) => {
+          const disputeIds = new Set(disputes.map((item: any) => item.id));
+          return current.map((request) => disputeIds.has(request.id)
+            ? { ...request, status: "DISPUTED" }
+            : request);
+        });
+      }
+
+      if (failedSections.length > 0) {
+        setLoadError(`تعذر تحديث بعض الأقسام (${failedSections.length})، تم عرض باقي البيانات.`);
+      } else if (showFeedback) {
+        triggerToast("✅ تم تحديث بيانات الإدارة بنجاح!");
+      }
+    } catch (err) {
+      if (err instanceof SessionExpiredError) {
+        triggerToast("🔒 انتهت صلاحية الجلسة، جاري تحويلك لتسجيل الدخول...");
+        setTimeout(() => {
+          window.location.href = "/login";
+        }, 900);
+        return;
+      }
+      setLoadError("تعذر تحميل بيانات الإدارة من السيرفر");
+      triggerToast("تعذر تحميل بيانات الإدارة من السيرفر");
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
+
+  useEffect(() => {
+    loadAdminData(false);
   }, []);
 
   async function updatePayoutStatus(id: string, status: "APPROVED" | "REJECTED") {
@@ -1551,13 +1629,27 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
                 <button
-                  onClick={() => triggerToast("تم تحديث البيانات لحظياً!")}
-                  className="inline-flex items-center gap-2 rounded-full border border-sand bg-cream px-4 py-2.5 text-xs font-bold text-ink transition hover:bg-sand"
+                  onClick={() => loadAdminData(true)}
+                  disabled={isRefreshing}
+                  className="inline-flex items-center gap-2 rounded-full border border-sand bg-cream px-4 py-2.5 text-xs font-bold text-ink transition hover:bg-sand disabled:opacity-60"
                 >
-                  <RefreshCw className="h-4 w-4" />
-                  تحديث فوري
+                  <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                  {isRefreshing ? "جاري التحديث..." : "تحديث فوري"}
                 </button>
               </div>
+
+              {loadError && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-xs font-bold text-red-700">
+                  <span>⚠️ {loadError}</span>
+                  <button
+                    onClick={() => loadAdminData(true)}
+                    disabled={isRefreshing}
+                    className="rounded-xl bg-red-600 px-3.5 py-1.5 text-xs font-black text-white hover:bg-red-700 transition"
+                  >
+                    إعادة المحاولة الآن
+                  </button>
+                </div>
+              )}
 
               {/* Stat Tiles */}
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

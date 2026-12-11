@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, BellRing, CheckCheck, Loader2, X } from "lucide-react";
 import { usePushNotifications } from "@/lib/usePushNotifications";
+import { authFetch } from "@/lib/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
 
@@ -28,12 +29,11 @@ export default function NotificationBell() {
   const fetchNotifications = async () => {
     if (typeof window === "undefined") return;
     const token = localStorage.getItem("fz_token");
-    if (!token) return;
+    const refresh = localStorage.getItem("fz_refresh");
+    if (!token && !refresh) return;
 
     try {
-      const res = await fetch(`${API_BASE}/api/v1/push/my`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await authFetch("/push/my");
       if (!res.ok) return;
       const data = await res.json();
       const items: InAppNotification[] = Array.isArray(data?.items) ? data.items : [];
@@ -77,7 +77,8 @@ export default function NotificationBell() {
 
   const handleMarkAllRead = async () => {
     const token = localStorage.getItem("fz_token");
-    if (!token) return;
+    const refresh = localStorage.getItem("fz_refresh");
+    if (!token && !refresh) return;
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     setUnreadCount(0);
     await fetch(`${API_BASE}/api/v1/push/read-all`, {

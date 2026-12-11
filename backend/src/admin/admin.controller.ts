@@ -38,6 +38,11 @@ export class AdminController {
     return this.adminService.getOverviewStats();
   }
 
+  @Get('dashboard')
+  getDashboard() {
+    return this.adminService.getDashboardData();
+  }
+
   // ------------------------------------------------------------
   // Teacher Applications
   // ------------------------------------------------------------
