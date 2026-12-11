@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { ArrowLeft, Sparkles, CheckCircle2, Clock, AlertTriangle, Video, MapPin, DollarSign, Building2, Users, UserPlus, X, Search } from "lucide-react";
+import { ArrowLeft, Sparkles, CheckCircle2, Clock, AlertTriangle, Video, MapPin, DollarSign, Building2, Users, UserPlus, X, Search, FileText, Upload, Trash2 } from "lucide-react";
 
 const SUBJECTS = [
   "الكيمياء العضوية",
@@ -59,6 +59,15 @@ export default function NewRequestPage() {
   const [preferredDateTime, setPreferredDateTime] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  // Optional PDF upload ("pdf الشرح\الحل (اختياري)")
+  const [selectedPdf, setSelectedPdf] = useState<{
+    fileName: string;
+    fileSize: number;
+    fileUrl: string;
+  } | null>(null);
+  const [pdfError, setPdfError] = useState("");
+  const pdfInputRef = useRef<HTMLInputElement>(null);
 
   // Group session states
   const [isGroup, setIsGroup] = useState(false);
@@ -184,6 +193,30 @@ export default function NewRequestPage() {
       }
 
       const created = await res.json();
+
+      // Upload optional PDF attachment if provided ("pdf الشرح\الحل (اختياري)")
+      if (selectedPdf) {
+        const attRes = await fetch(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/requests/${created.id}/attachments`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              fileName: selectedPdf.fileName,
+              fileSize: selectedPdf.fileSize,
+              fileType: "application/pdf",
+              fileUrl: selectedPdf.fileUrl,
+            }),
+          },
+        );
+        if (!attRes.ok) {
+          const attErr = await attRes.json().catch(() => ({}));
+          alert(attErr.message || "تم إنشاء الطلب لكن تعذر رفع ملف الـ PDF");
+        }
+      }
 
       // PATCH /api/v1/requests/:id/publish
       const pubRes = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/requests/${created.id}/publish`, {
@@ -688,6 +721,100 @@ export default function NewRequestPage() {
                   المدرسون سيشاهدون هذا السعر والميعاد في رادار الطلبات ويمكنهم قبوله فوراً.
                 </p>
               </div>
+            </div>
+
+            {/* Optional PDF Upload: pdf الشرح\الحل (اختياري) */}
+            <div className="rounded-3xl border border-sand dark:border-slate-700 bg-cream/40 dark:bg-slate-900/50 p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <label className="text-xs font-black text-ink dark:text-slate-100 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-coral" />
+                    <span>pdf الشرح\الحل (اختياري)</span>
+                  </label>
+                  <p className="text-[11px] text-ink/60 dark:text-slate-400 mt-0.5">
+                    ارفع ملف الأسئلة أو الشيت أو الدرس (PDF بحد أقصى 3 ميجابايت) ليشاهده المدرس قبل الحصة.
+                  </p>
+                </div>
+                <input
+                  ref={pdfInputRef}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (pdfInputRef.current) pdfInputRef.current.value = "";
+                    setPdfError("");
+                    if (!file) return;
+                    const isPdf =
+                      file.type === "application/pdf" ||
+                      file.name.toLowerCase().endsWith(".pdf");
+                    if (!isPdf) {
+                      setPdfError("⚠️ يرجى اختيار ملف بصيغة PDF فقط.");
+                      return;
+                    }
+                    if (file.size > 3 * 1024 * 1024) {
+                      setPdfError("⚠️ حجم الملف يجب ألا يتجاوز 3 ميجابايت.");
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      let url = String(reader.result || "");
+                      if (
+                        url.startsWith("data:application/octet-stream;base64,") ||
+                        url.startsWith("data:;base64,")
+                      ) {
+                        url = "data:application/pdf;base64," + url.slice(url.indexOf(",") + 1);
+                      }
+                      setSelectedPdf({
+                        fileName: file.name,
+                        fileSize: file.size,
+                        fileUrl: url,
+                      });
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                />
+                {!selectedPdf && (
+                  <button
+                    type="button"
+                    onClick={() => pdfInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-coral/40 bg-coral/10 px-4 py-2 text-xs font-black text-coral hover:bg-coral hover:text-white transition"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>اختيار ملف PDF</span>
+                  </button>
+                )}
+              </div>
+
+              {pdfError && (
+                <p className="text-xs font-bold text-red-500">{pdfError}</p>
+              )}
+
+              {selectedPdf && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-mint/40 bg-white dark:bg-slate-800 px-4 py-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/10 text-red-500">
+                      <FileText className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-ink dark:text-slate-100 truncate">
+                        {selectedPdf.fileName}
+                      </p>
+                      <p className="text-[10px] text-ink/50 dark:text-slate-400">
+                        {(selectedPdf.fileSize / 1024).toFixed(1)} KB · جاهز للإرفاق مع الطلب
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPdf(null)}
+                    className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-3 py-1.5 text-[11px] font-bold text-red-500 hover:bg-red-500/20 transition"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>إزالة</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Submit Button */}

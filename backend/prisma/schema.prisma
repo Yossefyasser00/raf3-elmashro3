@@ -435,13 +435,20 @@ model RequestStatusHistory {
 }
 
 model RequestAttachment {
-  id        String   @id @default(uuid())
-  requestId String
-  fileUrl   String
-  fileType  String?
-  createdAt DateTime @default(now())
+  id               String   @id @default(uuid())
+  requestId        String
+  fileUrl          String
+  fileType         String?
+  fileName         String?
+  fileSize         Int?
+  uploadedByUserId String?
+  uploadedByName   String?
+  uploadedByRole   String?
+  createdAt        DateTime @default(now())
 
   request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
 }
 
 // The 3–5 candidate tutors surfaced to a student for a request —

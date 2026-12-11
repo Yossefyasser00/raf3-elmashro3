@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -16,6 +17,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { RequestsService } from './requests.service';
 import { SettingsService } from '../admin/settings.service';
 import { CreateRequestDto } from './dto/create-request.dto';
+import { AddAttachmentDto } from './dto/add-attachment.dto';
 
 @Controller('requests')
 export class RequestsController {
@@ -184,5 +186,25 @@ export class RequestsController {
     @Body('reason') reason?: string,
   ) {
     return this.requestsService.cancel(id, req.user.id, reason);
+  }
+
+  @Roles('STUDENT', 'TUTOR')
+  @Post(':id/attachments')
+  addAttachment(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: AddAttachmentDto,
+  ) {
+    return this.requestsService.addAttachment(id, req.user.id, dto);
+  }
+
+  @Roles('STUDENT', 'TUTOR', 'ADMIN')
+  @Delete(':id/attachments/:attachmentId')
+  deleteAttachment(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Param('attachmentId') attachmentId: string,
+  ) {
+    return this.requestsService.deleteAttachment(id, attachmentId, req.user.id);
   }
 }

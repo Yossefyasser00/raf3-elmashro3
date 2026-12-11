@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SessionPdfAttachments, { SessionPdfAttachment } from "../../../components/SessionPdfAttachments";
 import {
   LayoutDashboard,
   FileText,
@@ -111,6 +112,7 @@ interface RequestItem {
     rating: number;
     comment: string;
   };
+  attachments?: SessionPdfAttachment[];
 }
 
 interface ChatMessage {
@@ -587,6 +589,7 @@ export default function StudentDashboardPage() {
               rating: request.matches?.find((m: any) => m.tutorId === request.selectedTutorId)?.tutor?.ratingAvg ?? 5.0,
               meetingUrl: request.matches?.find((m: any) => m.tutorId === request.selectedTutorId)?.tutor?.meetingUrl ?? undefined,
             } : undefined,
+            attachments: request.attachments ?? [],
           };
         }),
       );
@@ -1530,6 +1533,16 @@ export default function StudentDashboardPage() {
                         )}
                       </div>
                     </div>
+
+                    <SessionPdfAttachments
+                      requestId={req.id}
+                      attachments={req.attachments}
+                      canUpload={true}
+                      title="📎 ملفات الجلسة (pdf الشرح\الحل)"
+                      uploadLabel="+ رفع ملف PDF"
+                      emptyText="يمكنك رفع ملف PDF للدرس أو الأسئلة ليشاهده المدرس قبل دخول Google Meet."
+                      onNotify={triggerToast}
+                    />
                   </div>
                 );
               })}
@@ -1775,6 +1788,16 @@ export default function StudentDashboardPage() {
                         <p className="text-xs text-ink/70 leading-relaxed">
                           {r.description}
                         </p>
+
+                        <SessionPdfAttachments
+                          requestId={r.id}
+                          attachments={r.attachments}
+                          canUpload={r.status !== "CANCELLED"}
+                          title="📎 pdf الشرح\الحل"
+                          uploadLabel="+ رفع ملف PDF"
+                          emptyText="يمكنك إرفاق ملف PDF للشرح أو الأسئلة (اختياري) في أي وقت."
+                          onNotify={triggerToast}
+                        />
 
                         {r.isGroup && r.groupMembers && r.groupMembers.length > 0 && (
                           <div className="rounded-2xl bg-sand/20 p-3 text-xs flex flex-wrap items-center gap-2">
@@ -2052,6 +2075,15 @@ export default function StudentDashboardPage() {
                       )}
                     </div>
                   </div>
+                  <SessionPdfAttachments
+                    requestId={req.id}
+                    attachments={req.attachments}
+                    canUpload={true}
+                    title="📎 ملفات الجلسة (pdf الشرح\الحل)"
+                    uploadLabel="+ رفع PDF"
+                    emptyText="ارفع ملف PDF ليشاهده المدرس قبل أو أثناء الجلسة."
+                    onNotify={triggerToast}
+                  />
                 </div>
               ))}
 
@@ -2090,7 +2122,7 @@ export default function StudentDashboardPage() {
                         return (
                           <div
                             key={req.id}
-                            className={`rounded-3xl border p-5 shadow-sm flex flex-wrap items-center justify-between gap-4 ${
+                            className={`rounded-3xl border p-5 shadow-sm space-y-4 ${
                               isLive
                                 ? "border-red-400 bg-red-50"
                                 : isDone
@@ -2098,119 +2130,131 @@ export default function StudentDashboardPage() {
                                 : "border-sand bg-white"
                             }`}
                           >
-                            <div className="flex items-center gap-4">
-                              <div className={`flex h-14 w-14 items-center justify-center rounded-2xl text-xl shadow ${
-                                isLive ? "bg-red-500 text-white" : isDone ? "bg-mint text-white" : "bg-mint/15 text-mint"
-                              }`}>
-                                {isLive ? "🔴" : isDone ? "✓" : isOnline ? "💻" : "🏫"}
-                              </div>
-
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="font-black text-ink text-base">
-                                    {req.subject} — {req.topic}
-                                  </span>
-                                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-black ${
-                                    isLive ? "bg-red-500 text-white animate-pulse" :
-                                    req.status === "COMPLETED" ? "bg-mint/20 text-mint" :
-                                    req.status === "STUDENT_RATED" ? "bg-amber-100 text-amber-700" :
-                                    req.status === "CONFIRMED" ? "bg-mint/15 text-mint" : "bg-lilac/15 text-indigo-600"
-                                  }`}>
-                                    {isLive ? "🔴 جارية الآن" :
-                                     req.status === "COMPLETED" ? "🎉 مكتملة" :
-                                     req.status === "STUDENT_RATED" ? "⭐ تم التقييم" :
-                                     req.status === "CONFIRMED" ? "✅ مؤكدة" : "تم اختيار المدرس"}
-                                  </span>
-                                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                                    isOnline ? "bg-blue-100 text-blue-600" : "bg-orange-100 text-orange-600"
-                                  }`}>
-                                    {isOnline ? "💻 أونلاين" : "🏫 حضوري"}
-                                  </span>
+                            <div className="flex flex-wrap items-center justify-between gap-4">
+                              <div className="flex items-center gap-4">
+                                <div className={`flex h-14 w-14 items-center justify-center rounded-2xl text-xl shadow ${
+                                  isLive ? "bg-red-500 text-white" : isDone ? "bg-mint text-white" : "bg-mint/15 text-mint"
+                                }`}>
+                                  {isLive ? "🔴" : isDone ? "✓" : isOnline ? "💻" : "🏫"}
                                 </div>
 
-                                <div className="text-xs text-ink/60 space-y-0.5">
-                                  <div className="flex items-center gap-1">
-                                    <Clock className="h-3 w-3" />
-                                    <span>الميعاد: {req.preferredTime}</span>
-                                  </div>
-                                  <div className="flex items-center gap-1">
-                                    <span>المدرس: </span>
-                                    <strong>{tutorName}</strong>
-                                  </div>
-                                  <div className="flex items-center gap-1">
-                                    <span>السعر المتفق: </span>
-                                    <strong className="text-coral">{req.budget} ج.م</strong>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 flex-wrap">
-                              {req.status === "COMPLETED" && (
-                                <button
-                                  onClick={() => setRatingReq(req)}
-                                  className="rounded-2xl bg-amber-500 px-5 py-2.5 text-xs font-black text-white hover:bg-amber-600 transition shadow-sm flex items-center gap-1.5"
-                                >
-                                  ⭐ قيّم المدرس (+20 نقطة)
-                                </button>
-                              )}
-
-                              {req.status === "STUDENT_RATED" && (
-                                <span className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs font-bold text-amber-700 flex items-center gap-1.5">
-                                  ⭐ تم تقييم الجلسة بنجاح
-                                </span>
-                              )}
-
-                              {isOnline && (isLive || req.status === "CONFIRMED") && (
-                                <>
-                                  {req.selectedTutor?.meetingUrl ? (
-                                    <a
-                                      href={req.selectedTutor.meetingUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="rounded-2xl bg-emerald-600 px-5 py-2.5 text-xs font-black text-white hover:bg-emerald-700 transition shadow-md flex items-center gap-1.5"
-                                    >
-                                      <Video className="h-4 w-4" />
-                                      دخول Google Meet 🎥
-                                    </a>
-                                  ) : (
-                                    <span className="rounded-2xl bg-amber-100 px-5 py-2.5 text-xs font-bold text-amber-800 flex items-center gap-1.5">
-                                      <Clock className="h-4 w-4 animate-spin text-amber-600" />
-                                      في انتظار المدرس...
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-black text-ink text-base">
+                                      {req.subject} — {req.topic}
                                     </span>
-                                  )}
-                                  {req.selectedTutor?.meetingUrl && (
-                                    <button
-                                      onClick={() => {
-                                        navigator.clipboard.writeText(req.selectedTutor!.meetingUrl!);
-                                        triggerToast("📋 تم نسخ رابط Google Meet بنجاح!");
-                                      }}
-                                      className="rounded-2xl border border-sand bg-white px-3 py-2.5 text-xs font-bold text-ink hover:bg-sand"
-                                      title="نسخ رابط المحاضرة"
-                                    >
-                                      📋
-                                    </button>
-                                  )}
+                                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+                                      isLive ? "bg-red-500 text-white animate-pulse" :
+                                      req.status === "COMPLETED" ? "bg-mint/20 text-mint" :
+                                      req.status === "STUDENT_RATED" ? "bg-amber-100 text-amber-700" :
+                                      req.status === "CONFIRMED" ? "bg-mint/15 text-mint" : "bg-lilac/15 text-indigo-600"
+                                    }`}>
+                                      {isLive ? "🔴 جارية الآن" :
+                                       req.status === "COMPLETED" ? "🎉 مكتملة" :
+                                       req.status === "STUDENT_RATED" ? "⭐ تم التقييم" :
+                                       req.status === "CONFIRMED" ? "✅ مؤكدة" : "تم اختيار المدرس"}
+                                    </span>
+                                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                      isOnline ? "bg-blue-100 text-blue-600" : "bg-orange-100 text-orange-600"
+                                    }`}>
+                                      {isOnline ? "💻 أونلاين" : "🏫 حضوري"}
+                                    </span>
+                                  </div>
+
+                                  <div className="text-xs text-ink/60 space-y-0.5">
+                                    <div className="flex items-center gap-1">
+                                      <Clock className="h-3 w-3" />
+                                      <span>الميعاد: {req.preferredTime}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      <span>المدرس: </span>
+                                      <strong>{tutorName}</strong>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      <span>السعر المتفق: </span>
+                                      <strong className="text-coral">{req.budget} ج.م</strong>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {req.status === "COMPLETED" && (
                                   <button
-                                    onClick={() => handleStudentCompleteSession(req.id)}
-                                    className="rounded-2xl border border-sand bg-white px-4 py-2.5 text-xs font-bold text-ink hover:bg-sand transition"
+                                    onClick={() => setRatingReq(req)}
+                                    className="rounded-2xl bg-amber-500 px-5 py-2.5 text-xs font-black text-white hover:bg-amber-600 transition shadow-sm flex items-center gap-1.5"
                                   >
-                                    إنهاء واستلام الشرح ✓
+                                    ⭐ قيّم المدرس (+20 نقطة)
                                   </button>
-                                </>
-                              )}
-                              {isOnline && !isLive && req.status !== "CONFIRMED" && !isDone && (
-                                <span className="rounded-2xl bg-ink/5 px-4 py-2.5 text-xs font-bold text-ink/50 flex items-center gap-2">
-                                  <Clock className="h-3.5 w-3.5" />
-                                  القاعة ستفتح عند تأكيد الموعد
-                                </span>
-                              )}
-                              {!isOnline && !isDone && (
-                                <span className="rounded-2xl bg-orange-50 border border-orange-200 px-4 py-2.5 text-xs font-bold text-orange-600 flex items-center gap-2">
-                                  📍 احضر في الموعد المحدد
-                                </span>
-                              )}
+                                )}
+
+                                {req.status === "STUDENT_RATED" && (
+                                  <span className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs font-bold text-amber-700 flex items-center gap-1.5">
+                                    ⭐ تم تقييم الجلسة بنجاح
+                                  </span>
+                                )}
+
+                                {isOnline && (isLive || req.status === "CONFIRMED") && (
+                                  <>
+                                    {req.selectedTutor?.meetingUrl ? (
+                                      <a
+                                        href={req.selectedTutor.meetingUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="rounded-2xl bg-emerald-600 px-5 py-2.5 text-xs font-black text-white hover:bg-emerald-700 transition shadow-md flex items-center gap-1.5"
+                                      >
+                                        <Video className="h-4 w-4" />
+                                        دخول Google Meet 🎥
+                                      </a>
+                                    ) : (
+                                      <span className="rounded-2xl bg-amber-100 px-5 py-2.5 text-xs font-bold text-amber-800 flex items-center gap-1.5">
+                                        <Clock className="h-4 w-4 animate-spin text-amber-600" />
+                                        في انتظار المدرس...
+                                      </span>
+                                    )}
+                                    {req.selectedTutor?.meetingUrl && (
+                                      <button
+                                        onClick={() => {
+                                          navigator.clipboard.writeText(req.selectedTutor!.meetingUrl!);
+                                          triggerToast("📋 تم نسخ رابط Google Meet بنجاح!");
+                                        }}
+                                        className="rounded-2xl border border-sand bg-white px-3 py-2.5 text-xs font-bold text-ink hover:bg-sand"
+                                        title="نسخ رابط المحاضرة"
+                                      >
+                                        📋
+                                      </button>
+                                    )}
+                                    <button
+                                      onClick={() => handleStudentCompleteSession(req.id)}
+                                      className="rounded-2xl border border-sand bg-white px-4 py-2.5 text-xs font-bold text-ink hover:bg-sand transition"
+                                    >
+                                      إنهاء واستلام الشرح ✓
+                                    </button>
+                                  </>
+                                )}
+                                {isOnline && !isLive && req.status !== "CONFIRMED" && !isDone && (
+                                  <span className="rounded-2xl bg-ink/5 px-4 py-2.5 text-xs font-bold text-ink/50 flex items-center gap-2">
+                                    <Clock className="h-3.5 w-3.5" />
+                                    القاعة ستفتح عند تأكيد الموعد
+                                  </span>
+                                )}
+                                {!isOnline && !isDone && (
+                                  <span className="rounded-2xl bg-orange-50 border border-orange-200 px-4 py-2.5 text-xs font-bold text-orange-600 flex items-center gap-2">
+                                    📍 احضر في الموعد المحدد
+                                  </span>
+                                )}
+                              </div>
                             </div>
+
+                            <SessionPdfAttachments
+                              requestId={req.id}
+                              attachments={req.attachments}
+                              canUpload={req.status !== "CANCELLED"}
+                              title="📎 ملفات الجلسة (PDF)"
+                              uploadLabel="+ رفع PDF"
+                              emptyText="يمكنك رفع ملف PDF أو تحميل ملفات المدرس هنا."
+                              onNotify={triggerToast}
+                            />
                           </div>
                         );
                       })}
@@ -2676,21 +2720,41 @@ export default function StudentDashboardPage() {
                             )}
 
                             {isAccepted && (
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 {(req?.status === "CONFIRMED" || req?.status === "IN_PROGRESS") && (
-                                  <Link
-                                    href={`/room/${invite.requestId}`}
-                                    className="inline-flex items-center gap-1.5 rounded-full bg-mint px-4 py-2 text-xs font-black text-white hover:bg-mint/90 shadow-sm transition"
-                                  >
-                                    <Video className="h-3.5 w-3.5" />
-                                    دخول قاعة الجلسة
-                                  </Link>
+                                  req?.booking?.tutor?.meetingUrl ? (
+                                    <a
+                                      href={req.booking.tutor.meetingUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-700 shadow-sm transition"
+                                    >
+                                      <Video className="h-3.5 w-3.5" />
+                                      دخول Google Meet الآن 🎥
+                                    </a>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3.5 py-2 text-xs font-bold text-amber-800">
+                                      <Clock className="h-3.5 w-3.5 animate-spin" />
+                                      في انتظار فتح المدرس للقاعة...
+                                    </span>
+                                  )
                                 )}
                                 <span className="text-xs text-ink/50">أنت مسجل كعضو في هذه الجلسة</span>
                               </div>
                             )}
                           </div>
                         </div>
+
+                        {isAccepted && (
+                          <SessionPdfAttachments
+                            requestId={invite.requestId}
+                            attachments={req?.attachments ?? []}
+                            canUpload={req?.status !== "CANCELLED"}
+                            title="📎 ملفات الجلسة (PDF)"
+                            uploadLabel="+ رفع PDF"
+                            onNotify={triggerToast}
+                          />
+                        )}
 
                         {/* Other Group Members */}
                         {req?.groupMembers && req.groupMembers.length > 0 && (

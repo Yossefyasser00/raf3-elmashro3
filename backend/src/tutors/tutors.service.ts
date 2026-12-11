@@ -126,6 +126,7 @@ export class TutorsService {
         topic: true,
         university: true,
         faculty: true,
+        attachments: { orderBy: { createdAt: 'asc' } },
         negotiations: {
           where: { tutorId: userId },
         },
@@ -154,6 +155,7 @@ export class TutorsService {
             },
             subject: true,
             topic: true,
+            attachments: { orderBy: { createdAt: 'asc' } },
           },
         },
         tutor: {

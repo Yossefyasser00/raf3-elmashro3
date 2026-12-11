@@ -9,6 +9,7 @@ import { PrismaService } from '../config/prisma.service';
 import { TutorRankingService } from '../tutors/tutor-ranking.service';
 import { assertValidTransition } from './request-status.state-machine';
 import { CreateRequestDto } from './dto/create-request.dto';
+import { AddAttachmentDto } from './dto/add-attachment.dto';
 import { PushService } from '../notifications/push.service';
 
 @Injectable()
@@ -183,6 +184,9 @@ export class RequestsService {
         statusHistory: {
           orderBy: { createdAt: 'desc' },
         },
+        attachments: {
+          orderBy: { createdAt: 'asc' },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -240,6 +244,9 @@ export class RequestsService {
           include: {
             user: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
           },
+        },
+        attachments: {
+          orderBy: { createdAt: 'asc' },
         },
       },
     });
@@ -715,8 +722,8 @@ export class RequestsService {
     try {
       await this.notifyRequestStudents(request.id, {
         title: '🚀 الجلسة بدأت الآن!',
-        body: 'المدرس فتح قاعة الجلسة — اضغط للدخول مباشرة',
-        url: `/room/${requestId}`,
+        body: 'المدرس فتح قاعة الجلسة — اضغط للدخول مباشرة على Google Meet',
+        url: '/dashboard/student',
         tag: `session-started-${requestId}`,
       });
     } catch {}
@@ -1058,7 +1065,19 @@ export class RequestsService {
             student: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
             subject: true,
             topic: true,
-            booking: true,
+            attachments: {
+              orderBy: { createdAt: 'asc' },
+            },
+            booking: {
+              include: {
+                tutor: {
+                  select: {
+                    meetingUrl: true,
+                    user: { select: { fullName: true } },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -1104,5 +1123,102 @@ export class RequestsService {
     }
 
     return updated;
+  }
+
+  async addAttachment(requestId: string, userId: string, dto: AddAttachmentDto) {
+    const request = await this.prisma.request.findUnique({
+      where: { id: requestId },
+      include: {
+        booking: true,
+        groupMembers: {
+          where: { status: 'ACCEPTED' },
+          select: { userId: true },
+        },
+      },
+    });
+
+    if (!request) {
+      throw new NotFoundException('الطلب غير موجود');
+    }
+
+    const [user, tutorProfile] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, fullName: true },
+      }),
+      this.prisma.tutorProfile.findUnique({
+        where: { userId },
+        select: { id: true },
+      }),
+    ]);
+
+    const isStudentOwner =
+      request.studentId === userId ||
+      request.groupMembers.some((m) => m.userId === userId);
+    const isAssignedTutor =
+      (!!tutorProfile &&
+        (request.selectedTutorId === tutorProfile.id ||
+          request.booking?.tutorId === tutorProfile.id)) ||
+      request.selectedTutorId === userId;
+
+    if (!isStudentOwner && !isAssignedTutor) {
+      throw new ForbiddenException('غير مصرح لك برفع ملفات على هذه الجلسة');
+    }
+
+    const rawUrl = (dto.fileUrl || '').trim();
+    if (!rawUrl.startsWith('data:application/pdf;base64,')) {
+      throw new BadRequestException('يرجى رفع ملف بصيغة PDF فقط');
+    }
+
+    const base64Part = rawUrl.slice('data:application/pdf;base64,'.length);
+    const approxBytes = Math.floor((base64Part.length * 3) / 4);
+    const maxBytes = 3 * 1024 * 1024; // 3 MB safe limit for Vercel serverless JSON payload
+    if (approxBytes > maxBytes) {
+      throw new BadRequestException('حجم ملف الـ PDF يتجاوز الحد المسموح (3 ميجابايت كحد أقصى)');
+    }
+
+    const cleanName = (dto.fileName || 'session-file.pdf').trim().slice(0, 200);
+    const uploadedByRole = isAssignedTutor ? 'TUTOR' : 'STUDENT';
+
+    return this.prisma.requestAttachment.create({
+      data: {
+        requestId,
+        fileUrl: rawUrl,
+        fileType: 'application/pdf',
+        fileName: cleanName,
+        fileSize: dto.fileSize || approxBytes,
+        uploadedByUserId: userId,
+        uploadedByName: user?.fullName || (uploadedByRole === 'TUTOR' ? 'المدرس' : 'الطالب'),
+        uploadedByRole,
+      },
+    });
+  }
+
+  async deleteAttachment(requestId: string, attachmentId: string, userId: string) {
+    const attachment = await this.prisma.requestAttachment.findFirst({
+      where: { id: attachmentId, requestId },
+      include: { request: true },
+    });
+
+    if (!attachment) {
+      throw new NotFoundException('الملف غير موجود');
+    }
+
+    const adminRole = await this.prisma.userRole.findFirst({
+      where: { userId, role: 'ADMIN' },
+    });
+
+    const isUploader = attachment.uploadedByUserId === userId;
+    const isLegacyOwner = !attachment.uploadedByUserId && attachment.request.studentId === userId;
+
+    if (!isUploader && !isLegacyOwner && !adminRole) {
+      throw new ForbiddenException('يمكن لصاحب الملف فقط حذفه');
+    }
+
+    await this.prisma.requestAttachment.delete({
+      where: { id: attachmentId },
+    });
+
+    return { deleted: true, id: attachmentId };
   }
 }

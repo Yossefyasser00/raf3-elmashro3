@@ -258,7 +258,7 @@ export class PushService implements OnModuleInit {
         await this.sendToUser(sId, {
           title,
           body,
-          url: `/room/${b.requestId}`,
+          url: '/dashboard/student',
           tag,
           type: NotificationType.SESSION_REMINDER,
         }).catch(() => {});
@@ -269,7 +269,7 @@ export class PushService implements OnModuleInit {
         await this.sendToUser(b.tutor.userId, {
           title,
           body,
-          url: `/room/${b.requestId}`,
+          url: '/dashboard/tutor?tab=bookings',
           tag,
           type: NotificationType.SESSION_REMINDER,
         }).catch(() => {});

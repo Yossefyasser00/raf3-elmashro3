@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SessionPdfAttachments, { SessionPdfAttachment } from "../../../components/SessionPdfAttachments";
 import {
   LayoutDashboard,
   Briefcase,
@@ -58,6 +59,7 @@ interface LeadItem {
     status: string;
     isDirect: boolean;
   } | null;
+  attachments?: SessionPdfAttachment[];
 }
 
 interface BookingItem {
@@ -73,6 +75,7 @@ interface BookingItem {
   meetUrl?: string;
   isGroup?: boolean;
   groupMembersCount?: number;
+  attachments?: SessionPdfAttachment[];
 }
 
 interface PayoutRequestItem {
@@ -504,6 +507,7 @@ export default function TutorDashboardPage() {
             status: myNeg.status,
             isDirect: myNeg.proposedAmountEGP === (request.budgetEGP ?? 0),
           } : null,
+          attachments: request.attachments ?? [],
         };
       }));
 
@@ -539,6 +543,7 @@ export default function TutorDashboardPage() {
             meetUrl: booking.tutor?.meetingUrl ?? booking.meetUrl ?? undefined,
             isGroup: !!booking.request?.isGroup,
             groupMembersCount: booking.request?.groupMembers ? booking.request.groupMembers.filter((m: any) => m.status === 'ACCEPTED').length + 1 : 1,
+            attachments: booking.request?.attachments ?? [],
           };
         }),
       );
@@ -1259,7 +1264,7 @@ export default function TutorDashboardPage() {
 
               {/* Next Upcoming Session */}
               {bookings.filter(b => b.status === "مؤكدة").slice(0, 1).map((b) => (
-                <div key={b.id} className="rounded-3xl border border-mint/40 bg-gradient-to-br from-mint/15 to-white p-6 shadow-sm">
+                <div key={b.id} className="rounded-3xl border border-mint/40 bg-gradient-to-br from-mint/15 to-white p-6 shadow-sm space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
                       <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-mint text-white text-2xl shadow">
@@ -1306,6 +1311,17 @@ export default function TutorDashboardPage() {
                       )}
                     </div>
                   </div>
+
+                  <SessionPdfAttachments
+                    requestId={b.requestId}
+                    attachments={b.attachments}
+                    canUpload={true}
+                    title="📎 ملفات الجلسة (PDF)"
+                    uploadLabel="+ رفع ملف PDF (بداية / نهاية الجلسة)"
+                    emptyText="ارفع ملف الشرح أو الحل (PDF) للطالب قبل بدء الجلسة أو بعد انتهائها."
+                    onChanged={loadDashboardData}
+                    onNotify={triggerToast}
+                  />
                 </div>
               ))}
             </div>
@@ -1549,6 +1565,13 @@ export default function TutorDashboardPage() {
                             <div className="text-xs text-ink/60 font-semibold pt-1">
                               الطالب: <strong>{l.student}</strong>
                             </div>
+                            <SessionPdfAttachments
+                              requestId={l.id}
+                              attachments={l.attachments}
+                              canUpload={false}
+                              title="📎 ملف PDF المرفق من الطالب"
+                              onNotify={triggerToast}
+                            />
                           </div>
 
                           <div className="text-left space-y-2 shrink-0 min-w-[220px]">
@@ -1652,113 +1675,126 @@ export default function TutorDashboardPage() {
 
               <div className="space-y-3">
                 {bookings.map((b) => (
-                  <div key={b.id} className="rounded-3xl border border-sand bg-white p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-lilac/15 text-lilac text-xl">
-                        <Calendar className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-black text-ink text-base">{b.date}</span>
-                          <span className={"rounded-full px-2.5 py-0.5 text-[11px] font-black " + (
-                            b.status === "مؤكدة" ? "bg-mint/15 text-mint" :
-                            b.status === "مكتملة" ? "bg-lilac/15 text-lilac" : "bg-sun/20 text-sun"
-                          )}>
-                            {b.status}
-                          </span>
+                  <div key={b.id} className="rounded-3xl border border-sand bg-white p-5 shadow-sm space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-lilac/15 text-lilac text-xl">
+                          <Calendar className="h-6 w-6" />
                         </div>
-                        <div className="text-xs text-ink/60 mt-0.5 flex flex-wrap items-center gap-1.5">
-                          <span>مع الطالب: <strong>{b.student}</strong> ({b.phone}) — مادة: {b.subject}</span>
-                          {b.isGroup && (
-                            <span className="rounded-full bg-coral/15 text-coral px-2 py-0.5 text-[10px] font-black">
-                              👥 جماعية ({b.groupMembersCount || 1} طلاب)
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-ink text-base">{b.date}</span>
+                            <span className={"rounded-full px-2.5 py-0.5 text-[11px] font-black " + (
+                              b.status === "مؤكدة" ? "bg-mint/15 text-mint" :
+                              b.status === "مكتملة" ? "bg-lilac/15 text-lilac" : "bg-sun/20 text-sun"
+                            )}>
+                              {b.status}
                             </span>
-                          )}
+                          </div>
+                          <div className="text-xs text-ink/60 mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span>مع الطالب: <strong>{b.student}</strong> ({b.phone}) — مادة: {b.subject}</span>
+                            {b.isGroup && (
+                              <span className="rounded-full bg-coral/15 text-coral px-2 py-0.5 text-[10px] font-black">
+                                👥 جماعية ({b.groupMembersCount || 1} طلاب)
+                              </span>
+                            )}
+                          </div>
                         </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <div className="text-left font-black text-sm text-coral pl-2">
+                          {b.price} ج.م
+                        </div>
+                        {b.status === "مؤكدة" && (
+                          <>
+                            <button
+                              onClick={() => handleCompleteBooking(b.id)}
+                              className="rounded-full border border-sand bg-white px-3.5 py-2 text-xs font-bold text-ink hover:bg-sand transition"
+                            >
+                              إنهاء الجلسة ✓
+                            </button>
+                            {b.mode === "ONLINE" ? (
+                              <div className="flex items-center gap-2">
+                                {b.meetUrl ? (
+                                  <>
+                                    <a
+                                      href={b.meetUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-black text-white hover:bg-emerald-700 transition shadow-sm flex items-center gap-1.5"
+                                    >
+                                      <span>دخول المحاضرة (Host) 🎥</span>
+                                    </a>
+                                    <button
+                                      onClick={() => {
+                                        navigator.clipboard.writeText(b.meetUrl!);
+                                        triggerToast("📋 تم نسخ رابط Google Meet بنجاح!");
+                                      }}
+                                      className="rounded-full border border-sand bg-white px-3 py-2 text-xs font-bold text-ink/70 hover:bg-sand"
+                                      title="نسخ رابط المحاضرة"
+                                    >
+                                      📋
+                                    </button>
+                                    <button
+                                      onClick={() => handleOpenHostMeetModal(b)}
+                                      className="rounded-full border border-sand bg-white px-3 py-2 text-xs font-bold text-ink/50 hover:text-ink"
+                                      title="تغيير أو تحديث الرابط"
+                                    >
+                                      ⚙️
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    onClick={() => handleOpenHostMeetModal(b)}
+                                    className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-black text-white hover:bg-emerald-700 transition shadow-sm flex items-center gap-1.5 animate-pulse-slow"
+                                  >
+                                    <span>بدء الجلسة كـ Host (Google Meet) 🎥</span>
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="rounded-full bg-ink/10 px-3.5 py-2 text-xs font-bold text-ink/60">
+                                🏫 حضوري
+                              </span>
+                            )}
+                          </>
+                        )}
+                        {b.status === "مكتملة" && (
+                          <button
+                            onClick={() => {
+                              const commission = Math.round(b.price * 0.2);
+                              const net = b.price - commission;
+                              printInvoice({
+                                invoiceNo: `INV-${b.id.slice(0, 8).toUpperCase()}`,
+                                type: "SESSION",
+                                subject: b.subject,
+                                studentName: b.student,
+                                amountEGP: b.price,
+                                commission,
+                                netEGP: net,
+                                date: b.date,
+                                status: "مكتملة ومسددة",
+                              });
+                            }}
+                            className="rounded-full bg-sand/60 px-4 py-2 text-xs font-bold text-ink hover:bg-sand transition flex items-center gap-1.5"
+                          >
+                            🖨️ الفاتورة
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <div className="text-left font-black text-sm text-coral pl-2">
-                        {b.price} ج.م
-                      </div>
-                      {b.status === "مؤكدة" && (
-                        <>
-                          <button
-                            onClick={() => handleCompleteBooking(b.id)}
-                            className="rounded-full border border-sand bg-white px-3.5 py-2 text-xs font-bold text-ink hover:bg-sand transition"
-                          >
-                            إنهاء الجلسة ✓
-                          </button>
-                          {b.mode === "ONLINE" ? (
-                            <div className="flex items-center gap-2">
-                              {b.meetUrl ? (
-                                <>
-                                  <a
-                                    href={b.meetUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-black text-white hover:bg-emerald-700 transition shadow-sm flex items-center gap-1.5"
-                                  >
-                                    <span>دخول المحاضرة (Host) 🎥</span>
-                                  </a>
-                                  <button
-                                    onClick={() => {
-                                      navigator.clipboard.writeText(b.meetUrl!);
-                                      triggerToast("📋 تم نسخ رابط Google Meet بنجاح!");
-                                    }}
-                                    className="rounded-full border border-sand bg-white px-3 py-2 text-xs font-bold text-ink/70 hover:bg-sand"
-                                    title="نسخ رابط المحاضرة"
-                                  >
-                                    📋
-                                  </button>
-                                  <button
-                                    onClick={() => handleOpenHostMeetModal(b)}
-                                    className="rounded-full border border-sand bg-white px-3 py-2 text-xs font-bold text-ink/50 hover:text-ink"
-                                    title="تغيير أو تحديث الرابط"
-                                  >
-                                    ⚙️
-                                  </button>
-                                </>
-                              ) : (
-                                <button
-                                  onClick={() => handleOpenHostMeetModal(b)}
-                                  className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-black text-white hover:bg-emerald-700 transition shadow-sm flex items-center gap-1.5 animate-pulse-slow"
-                                >
-                                  <span>بدء الجلسة كـ Host (Google Meet) 🎥</span>
-                                </button>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="rounded-full bg-ink/10 px-3.5 py-2 text-xs font-bold text-ink/60">
-                              🏫 حضوري
-                            </span>
-                          )}
-                        </>
-                      )}
-                      {b.status === "مكتملة" && (
-                        <button
-                          onClick={() => {
-                            const commission = Math.round(b.price * 0.2);
-                            const net = b.price - commission;
-                            printInvoice({
-                              invoiceNo: `INV-${b.id.slice(0, 8).toUpperCase()}`,
-                              type: "SESSION",
-                              subject: b.subject,
-                              studentName: b.student,
-                              amountEGP: b.price,
-                              commission,
-                              netEGP: net,
-                              date: b.date,
-                              status: "مكتملة ومسددة",
-                            });
-                          }}
-                          className="rounded-full bg-sand/60 px-4 py-2 text-xs font-bold text-ink hover:bg-sand transition flex items-center gap-1.5"
-                        >
-                          🖨️ الفاتورة
-                        </button>
-                      )}
-                    </div>
+                    <SessionPdfAttachments
+                      requestId={b.requestId}
+                      attachments={b.attachments}
+                      canUpload={b.status === "مؤكدة" || b.status === "مكتملة"}
+                      title="📎 ملفات الجلسة (PDF)"
+                      uploadLabel="+ رفع ملف PDF (بداية / نهاية الجلسة)"
+                      emptyText="ارفع ملف الشرح أو الحل (PDF) للطالب في بداية الجلسة أو بعد انتهائها."
+                      onChanged={loadDashboardData}
+                      onNotify={triggerToast}
+                    />
                   </div>
                 ))}
               </div>

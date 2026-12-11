@@ -986,8 +986,8 @@
               </div>
 
               <div id="enterRoomBox" style="margin-top:12px; background:rgba(34,166,94,0.1); border:1.5px solid var(--mint); border-radius:18px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; opacity:0; transform:translateY(8px); transition:all 0.35s ease;">
-                <span style="font-size:12.5px; font-weight:900; color:var(--mint);">🎉 تم تأكيد الدفع والموعد! القاعة الافتراضية جاهزة الآن</span>
-                <button class="cta-btn" style="background:var(--lilac); border-radius:14px;">دخول القاعة المباشرة 🎥</button>
+                <span style="font-size:12.5px; font-weight:900; color:var(--mint);">🎉 تم تأكيد الحجز! شارك ملف PDF وادخل Google Meet مباشرة</span>
+                <button class="cta-btn" style="background:#059669; border-radius:14px;">دخول Google Meet الآن 🎥</button>
               </div>
             </div>
           </main>
@@ -998,49 +998,74 @@
       <section class="scene" id="scene-5">
         <header class="site-header">
           <div class="brand">
-            <div class="brand-icon lilac">🎥</div>
-            <div><span class="brand-title">قاعة فك زنقة المباشرة</span><span class="portal-tag lilac">الكيمياء العضوية · جلسة مؤمنة</span></div>
+            <div class="brand-icon" style="background:linear-gradient(135deg,#059669,#10B981);">🎥</div>
+            <div><span class="brand-title">فك زنقة · الجلسة المباشرة</span><span class="portal-tag" style="background:rgba(5,150,105,0.12); color:#059669;">دخول مباشر عبر Google Meet + ملفات PDF</span></div>
           </div>
           <div class="header-actions">
-            <span class="btn-pill" style="color:var(--mint); border-color:rgba(34,166,94,0.3);">⏱️ 00:14:22</span>
-            <span class="btn-pill" style="background:#EF4444; color:#fff; border-color:#EF4444;">إنهاء الجلسة</span>
+            <span class="btn-pill" style="color:var(--mint); border-color:rgba(34,166,94,0.3);">🛡️ جلسة مؤكدة ومؤمنة</span>
+            <span class="btn-pill" style="background:#059669; color:#fff; border-color:#059669;">دخول Google Meet ↗</span>
           </div>
         </header>
 
-        <div class="room-grid">
-          <div class="video-stage">
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:800;">
-              <span>🛡️ غرفة محاضرة Google Meet ومشاركة الملفات المباشرة</span>
-              <span style="background:rgba(34,166,94,0.2); color:#4ADE80; padding:3px 10px; border-radius:999px;">● مباشر HD</span>
+        <div class="room-grid" style="padding-bottom: 36px;">
+          <div class="video-stage" style="background:#FFFFFF; color:var(--ink); border:1px solid var(--sand); justify-content:flex-start; gap:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:900; border-bottom:1px solid var(--sand); padding-bottom:10px;">
+              <span>📎 ملفات الجلسة المشتركة (pdf الشرح\الحل)</span>
+              <span style="background:rgba(238,90,54,0.12); color:var(--coral); padding:4px 12px; border-radius:999px; font-size:11px;">+ رفع ملف PDF</span>
             </div>
 
-            <div class="video-tiles">
-              <div class="cam-tile">
-                <div class="avatar-circle speaking-ring" style="background:linear-gradient(135deg,#22A65E,#15803D);">👨‍🏫</div>
-                <div style="font-size:13px; font-weight:900;">د. أحمد خالد (المدرس)</div>
-                <div style="font-size:11px; color:#86EFAC;">يتحدث الآن · يشرح على السبورة</div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div style="background:var(--cream); border:1px solid var(--sand); border-radius:16px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:36px; height:36px; border-radius:10px; background:rgba(239,68,68,0.12); color:#EF4444; display:flex; align-items:center; justify-content:center; font-size:16px;">📄</div>
+                  <div>
+                    <div style="font-size:13px; font-weight:900;">شيت_أسئلة_الألكينات.pdf</div>
+                    <div style="font-size:11px; color:rgba(22,27,51,0.55); font-weight:700;">رفعه الطالب: يوسف أحمد · 840 KB</div>
+                  </div>
+                </div>
+                <span style="background:rgba(34,166,94,0.14); color:#15803D; padding:5px 12px; border-radius:10px; font-size:11px; font-weight:800;">👁️ عرض / ⬇️ تحميل</span>
               </div>
-              <div class="cam-tile">
-                <div class="avatar-circle" style="background:linear-gradient(135deg,#EE5A36,#D6491F);">🎓</div>
-                <div style="font-size:13px; font-weight:900;">يوسف أحمد (الطالب)</div>
-                <div style="font-size:11px; color:rgba(255,255,255,0.6);">متصل · المايك مفتوح</div>
+
+              <div class="chat-msg" id="pdfTutorRow" style="background:rgba(34,166,94,0.08); border:1.5px solid var(--mint); border-radius:16px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; max-width:100%; margin:0;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:36px; height:36px; border-radius:10px; background:rgba(34,166,94,0.18); color:#15803D; display:flex; align-items:center; justify-content:center; font-size:16px;">📘</div>
+                  <div>
+                    <div style="font-size:13px; font-weight:900;">ملخص_تفاعلات_الاضافة_والحل.pdf</div>
+                    <div style="font-size:11px; color:#15803D; font-weight:700;">رفعه المدرس: د. أحمد خالد · 1.2 MB</div>
+                  </div>
+                </div>
+                <span style="background:#059669; color:#fff; padding:5px 12px; border-radius:10px; font-size:11px; font-weight:800;">⬇️ تحميل PDF</span>
               </div>
             </div>
 
-            <div class="board-banner">
-              <span>📄 ملف الشرح المرفق: <strong>ملخص_تفاعلات_الاضافة.pdf</strong></span>
-              <span style="color:var(--lilac);">⬇️ تحميل PDF</span>
+            <div class="board-banner" style="background:linear-gradient(135deg,#059669,#10B981); color:#fff; border:none;">
+              <span>🎥 دخول مباشر: <strong>meet.google.com/fok-zanq-402</strong></span>
+              <span style="background:#fff; color:#059669; padding:5px 14px; border-radius:999px; font-weight:900;">انضمام إلى Google Meet الآن 🚀</span>
             </div>
           </div>
 
-          <div class="chat-panel">
+          <div class="chat-panel" style="background:linear-gradient(160deg,#121829,#1F2B4D); color:#fff; border-color:transparent;">
             <div>
-              <div style="font-size:13px; font-weight:900; border-bottom:1px solid var(--sand); padding-bottom:10px; margin-bottom:12px;">💬 الدردشة المباشرة داخل القاعة</div>
-              <div class="chat-msg show"><strong style="color:var(--mint);">د. أحمد خالد:</strong> أهلاً يا يوسف، فتحتلك ملف التفاعلات وخلينا نبدأ خطوة بخطوة.</div>
-              <div class="chat-msg me" id="roomMsgStudent"><strong style="color:var(--coral);">يوسف:</strong> فهمت الفرق بين SN1 و SN2 بوضوح جداً! شكراً يا دكتور 🙏</div>
-              <div class="chat-msg" id="roomMsgTutor"><strong style="color:var(--mint);">د. أحمد خالد:</strong> ممتاز! وبعتلك أسئلة المراجعة النهائية كمان.</div>
+              <div style="font-size:13px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.12); padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+                <span>🎥 Google Meet Live</span>
+                <span style="background:rgba(34,166,94,0.2); color:#4ADE80; padding:3px 9px; border-radius:999px; font-size:10px;">● مباشر HD</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <div style="background:rgba(255,255,255,0.08); border-radius:16px; padding:14px; text-align:center;">
+                  <div class="avatar-circle speaking-ring" style="width:46px; height:46px; font-size:22px; margin:0 auto 6px; background:linear-gradient(135deg,#22A65E,#15803D);">👨‍🏫</div>
+                  <div style="font-size:12.5px; font-weight:900;">د. أحمد خالد (Host)</div>
+                  <div style="font-size:10.5px; color:#86EFAC;">يشرح على Google Meet الآن</div>
+                </div>
+                <div class="chat-msg" id="meetJoinStatus" style="background:rgba(255,255,255,0.08); border-radius:16px; padding:14px; text-align:center; max-width:100%; margin:0; color:#fff;">
+                  <div class="avatar-circle" style="width:46px; height:46px; font-size:22px; margin:0 auto 6px; background:linear-gradient(135deg,#EE5A36,#D6491F);">🎓</div>
+                  <div style="font-size:12.5px; font-weight:900;">يوسف أحمد (الطالب)</div>
+                  <div style="font-size:10.5px; color:rgba(255,255,255,0.75);">انضم مباشرة بضغطة زر ✓</div>
+                </div>
+              </div>
             </div>
-            <div class="field-box" style="background:var(--cream); color:rgba(22,27,51,0.5);">اكتب رسالتك أو استفسارك هنا...</div>
+            <div style="background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.4); border-radius:12px; padding:9px 12px; font-size:11px; font-weight:800; color:#A7F3D0; text-align:center;">
+              بدون وسطاء · دخول فوري على Google Meet
+            </div>
           </div>
         </div>
       </section>
@@ -1267,8 +1292,8 @@
       document.getElementById('enterRoomBox').style.opacity = '0';
       document.getElementById('enterRoomBox').style.transform = 'translateY(8px)';
 
-      document.getElementById('roomMsgStudent').classList.remove('show');
-      document.getElementById('roomMsgTutor').classList.remove('show');
+      document.getElementById('pdfTutorRow').classList.remove('show');
+      document.getElementById('meetJoinStatus').classList.remove('show');
       document.querySelectorAll('#starsRow .star-item').forEach(el => el.classList.remove('lit'));
       globalToast.classList.remove('show');
     }
@@ -1342,11 +1367,11 @@
       { t: 25200, fn: () => triggerClick(14, 53, '#7C6FE0') },
 
       { t: 26600, fn: () => {
-        setScene(4, 'https://www.fokzanqa.site/room/fz-402', 'القاعة الافتراضية', '5 · الجلسة المباشرة', 'room', 'شرح مباشر صوت وصورة + ملفات PDF + دردشة فورية');
+        setScene(4, 'https://www.fokzanqa.site/dashboard/student', 'دخول Google Meet مباشرة', '5 · الجلسة والملفات', 'room', 'مشاركة ملفات PDF للشرح والحل + دخول فوري على Google Meet');
         moveCursor(55, 50);
       }},
-      { t: 28200, fn: () => { document.getElementById('roomMsgStudent').classList.add('show'); Sound.pop(); } },
-      { t: 30400, fn: () => { document.getElementById('roomMsgTutor').classList.add('show'); Sound.pop(); } },
+      { t: 28200, fn: () => { document.getElementById('pdfTutorRow').classList.add('show'); Sound.pop(); } },
+      { t: 30400, fn: () => { document.getElementById('meetJoinStatus').classList.add('show'); Sound.pop(); } },
 
       { t: 33200, fn: () => {
         setScene(5, 'https://www.fokzanqa.site', 'فك زنقة · التجربة الكاملة', '6 · النتيجة', 'tutor', 'تقييم 5 نجوم من الطالب وأرباح فورية للمدرس');
