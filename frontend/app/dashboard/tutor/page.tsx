@@ -1501,13 +1501,10 @@ export default function TutorDashboardPage() {
                 {filteredLeads.length > 0 ? (
                   <div className="space-y-4">
                     {filteredLeads.map((l) => (
-                      <div key={l.id} className="rounded-3xl border border-sand bg-white p-6 shadow-sm space-y-4 transition hover:shadow-md">
-                        <div className="flex flex-wrap items-start justify-between gap-4">
-                          <div className="space-y-1.5 flex-1 min-w-[280px]">
+                      <div key={l.id} className="rounded-3xl border border-sand bg-white p-4 sm:p-6 shadow-sm space-y-4 transition hover:shadow-md overflow-hidden">
+                        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+                          <div className="space-y-2 flex-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <code className="font-mono text-xs font-bold text-ink/60 bg-ink/5 px-2 py-0.5 rounded">
-                                {l.id}
-                              </code>
                               <span className="text-xs font-bold text-ink/40">{l.postedAt}</span>
                               <span className={"rounded-full px-2.5 py-0.5 text-xs font-black " + (
                                 l.urgency === "ASAP" ? "bg-red-500 text-white" :
@@ -1524,12 +1521,12 @@ export default function TutorDashboardPage() {
                                 </span>
                               )}
                               {l.faculty && (
-                                <span className="rounded-full bg-lilac/25 text-purple-900 border border-lilac/40 px-2.5 py-0.5 text-xs font-black flex items-center gap-1">
+                                <span className="rounded-full bg-lilac/25 text-purple-900 dark:text-purple-200 border border-lilac/40 px-2.5 py-0.5 text-xs font-black flex items-center gap-1">
                                   🏛️ {l.faculty}
                                 </span>
                               )}
                               {l.academicYear && (
-                                <span className="rounded-full bg-amber-500/15 text-amber-900 border border-amber-500/30 px-2.5 py-0.5 text-xs font-black flex items-center gap-1">
+                                <span className="rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/30 px-2.5 py-0.5 text-xs font-black flex items-center gap-1">
                                   🎓 {l.academicYear}
                                 </span>
                               )}
@@ -1538,7 +1535,7 @@ export default function TutorDashboardPage() {
                               </span>
                             </div>
 
-                            <h3 className="text-lg font-black text-ink flex flex-wrap items-center gap-2">
+                            <h3 className="text-base sm:text-lg font-black text-ink flex flex-wrap items-center gap-2 break-words">
                               <span>
                                 {l.subject && l.subject !== l.topic ? (
                                   <>
@@ -1549,7 +1546,7 @@ export default function TutorDashboardPage() {
                                 )}
                               </span>
                             </h3>
-                            <p className="text-xs text-ink/70 leading-relaxed max-w-2xl">
+                            <p className="text-xs text-ink/70 leading-relaxed max-w-2xl break-words [overflow-wrap:anywhere]">
                               {l.description}
                             </p>
                             <div className="text-xs text-ink/60 font-semibold pt-1">
@@ -1564,7 +1561,7 @@ export default function TutorDashboardPage() {
                             />
                           </div>
 
-                          <div className="text-left space-y-2 shrink-0 min-w-[220px]">
+                          <div className="w-full lg:w-auto lg:min-w-[220px] shrink-0 text-right lg:text-left space-y-2 border-t lg:border-t-0 border-sand/60 pt-3 lg:pt-0">
                             <div className="text-xs font-bold text-ink/40">سعر الطالب المعروض</div>
                             <div className="text-2xl font-black text-mint">{l.budget} ج.م</div>
                             <div className="text-[11px] text-ink/40">صافي ربحك: {Math.round(l.budget * 0.8)} ج.م (بعد عمولة %20)</div>
@@ -1600,7 +1597,7 @@ export default function TutorDashboardPage() {
                               <div className="space-y-2 pt-1">
                                 <button
                                   onClick={() => setAcceptModalLead(l)}
-                                  className="w-full rounded-full bg-mint px-5 py-2.5 text-xs font-black text-white hover:brightness-95 transition shadow-md shadow-mint/25"
+                                  className="w-full rounded-2xl sm:rounded-full bg-mint px-4 py-2.5 text-xs font-black text-white hover:brightness-95 transition shadow-md shadow-mint/25 text-center leading-snug whitespace-normal"
                                 >
                                   موافقة على الحصة (بنفس السعر والميعاد) ✓
                                 </button>
@@ -1610,7 +1607,7 @@ export default function TutorDashboardPage() {
                                     setNegotiationAmount(l.budget);
                                     setNegotiationTime(l.preferredTime ?? "غداً 05:00 م");
                                   }}
-                                  className="w-full rounded-full border border-coral text-coral bg-white px-5 py-2 text-xs font-black hover:bg-coral/10 transition shadow-sm"
+                                  className="w-full rounded-2xl sm:rounded-full border border-coral text-coral bg-white px-4 py-2 text-xs font-black hover:bg-coral/10 transition shadow-sm text-center leading-snug whitespace-normal"
                                 >
                                   تفاوض (تعديل السعر أو الميعاد) 🤝
                                 </button>

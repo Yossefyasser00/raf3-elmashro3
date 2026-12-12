@@ -132,10 +132,10 @@ export default function SessionPrepCard({
   const isSessionReadyForStudent = isLive && !!activeMeetUrl;
 
   return (
-    <div className="rounded-3xl border border-sand dark:border-slate-700 bg-white dark:bg-slate-900/90 p-4 sm:p-5 shadow-md space-y-4">
+    <div className="rounded-3xl border border-sand dark:border-slate-700 bg-white dark:bg-slate-900/90 p-4 sm:p-5 shadow-md space-y-4 overflow-hidden min-w-0">
       {/* Top Prep Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand/70 dark:border-slate-800 pb-3.5">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <div
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow ${
               isSessionReadyForStudent
@@ -145,9 +145,9 @@ export default function SessionPrepCard({
           >
             <Video className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm sm:text-base font-black text-ink dark:text-slate-100 truncate">
+              <h3 className="text-sm sm:text-base font-black text-ink dark:text-slate-100 break-words">
                 {subject}
                 {topic ? ` — ${topic}` : ""}
               </h3>
@@ -211,9 +211,9 @@ export default function SessionPrepCard({
       </div>
 
       {/* 2-Column Ready Stage (Matches Scene 5 Showcase Layout) */}
-      <div className="grid gap-4 lg:grid-cols-12 items-stretch">
+      <div className="grid gap-4 lg:grid-cols-12 items-stretch min-w-0">
         {/* Main Column: Shared PDF Files + Direct Google Meet Join/Start Bar */}
-        <div className="lg:col-span-8 flex flex-col justify-between gap-3">
+        <div className="lg:col-span-8 flex flex-col justify-between gap-3 min-w-0">
           <SessionPdfAttachments
             requestId={requestId}
             attachments={attachments}
@@ -361,7 +361,7 @@ export default function SessionPrepCard({
         </div>
 
         {/* Side Dark Panel: Live Participant Ready Card (Matches Screenshot Left Panel) */}
-        <div className="lg:col-span-4 rounded-2xl bg-gradient-to-b from-[#121829] to-[#1F2B4D] p-4 text-white flex flex-col justify-between gap-3 shadow-inner">
+        <div className="lg:col-span-4 min-w-0 rounded-2xl bg-gradient-to-b from-[#121829] to-[#1F2B4D] p-4 text-white flex flex-col justify-between gap-3 shadow-inner">
           <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
             <span className="text-xs font-black flex items-center gap-1.5">
               <span>🎥</span>

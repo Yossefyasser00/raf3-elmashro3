@@ -249,7 +249,7 @@ export default function SessionPdfAttachments({
       {items.length === 0 ? (
         <p className="text-[11px] text-ink/50 dark:text-slate-400">{emptyText}</p>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 sm:grid-cols-2 min-w-0">
           {items.map((att) => {
             const isTutor = att.uploadedByRole === "TUTOR";
             const canDelete =
@@ -257,7 +257,7 @@ export default function SessionPdfAttachments({
             return (
               <div
                 key={att.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-sand/80 dark:border-slate-700 bg-white dark:bg-slate-900/90 px-3 py-2"
+                className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border border-sand/80 dark:border-slate-700 bg-white dark:bg-slate-900/90 px-3 py-2 min-w-0"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-500/10 text-red-500">

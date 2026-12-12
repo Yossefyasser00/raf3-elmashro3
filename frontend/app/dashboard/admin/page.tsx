@@ -1854,7 +1854,6 @@ export default function AdminDashboardPage() {
                 <table className="w-full min-w-[700px] text-sm">
                   <thead>
                     <tr className="border-b border-sand text-right text-xs font-black text-ink/50">
-                      <th className="py-3 pr-2">المعرف</th>
                       <th className="py-3 pr-2">المدرس والمعلومات</th>
                       <th className="py-3 pr-2">الكلية</th>
                       <th className="py-3 pr-2">الخبرة ونمط التدريس</th>
@@ -1865,7 +1864,6 @@ export default function AdminDashboardPage() {
                   <tbody>
                     {filteredApps.map((app) => (
                       <tr key={app.id} className="border-b border-sand/60 last:border-0 hover:bg-cream/20 transition">
-                        <td className="py-3.5 pr-2 font-mono text-xs font-bold text-ink/50">{app.id}</td>
                         <td className="py-3.5 pr-2">
                           <div className="font-bold text-ink">{app.name}</div>
                           <div className="text-[11px] text-ink/50">{app.email} · {app.phone}</div>
@@ -1965,7 +1963,7 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
                 {/* Search Bar */}
-                <div className="relative min-w-[260px]">
+                <div className="relative w-full sm:min-w-[260px]">
                   <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink/40" />
                   <input
                     type="text"
@@ -2015,12 +2013,9 @@ export default function AdminDashboardPage() {
                         : "border-sand bg-white hover:border-lilac/50"
                     }`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="space-y-1.5 flex-1 min-w-[280px]">
+                    <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+                      <div className="space-y-1.5 flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <code className="rounded-lg bg-ink/5 px-2.5 py-1 font-mono text-xs font-bold text-ink">
-                            {r.id}
-                          </code>
                           <span className="text-xs font-bold text-ink/40">{r.createdAt}</span>
                           <span
                             className={
@@ -2052,10 +2047,10 @@ export default function AdminDashboardPage() {
                           </span>
                         </div>
 
-                        <h3 className="text-lg font-black text-ink">
+                        <h3 className="text-base sm:text-lg font-black text-ink break-words">
                           {r.subject} · <span className="text-coral font-bold">{r.topic}</span>
                         </h3>
-                        <p className="text-xs text-ink/70 leading-relaxed max-w-3xl">
+                        <p className="text-xs text-ink/70 leading-relaxed max-w-3xl break-words [overflow-wrap:anywhere]">
                           {r.description}
                         </p>
 
@@ -2608,8 +2603,8 @@ export default function AdminDashboardPage() {
                     <div key={d.id} className="rounded-3xl border border-red-200 bg-white p-6 shadow-sm space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand pb-4">
                         <div>
-                          <span className="rounded-lg bg-red-100 px-2.5 py-1 font-mono text-xs font-bold text-red-700">
-                            نزاع: {d.id}
+                          <span className="rounded-lg bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">
+                            نزاع مفتوح ⚠️
                           </span>
                           <h3 className="mt-2 text-lg font-black text-ink">{d.subject} — {d.topic}</h3>
                         </div>
@@ -3210,9 +3205,9 @@ export default function AdminDashboardPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-sand text-ink">
-                        {invoices.map(inv => (
+                        {invoices.map((inv, idx) => (
                           <tr key={inv.id} className="group hover:bg-cream/50 transition">
-                            <td className="py-3 pr-2 font-mono text-xs">{inv.id}</td>
+                            <td className="py-3 pr-2 font-mono text-xs font-bold text-ink/70">#{idx + 1}</td>
                             <td className="py-3 font-bold">{inv.type === "SESSION" ? "جلسة خاصة" : "ورشة عمل"}<br/><span className="text-[10px] text-ink/60">{inv.subject}</span></td>
                             <td className="py-3">{inv.student?.fullName ?? "—"}</td>
                             <td className="py-3">{inv.tutor?.fullName ?? "—"}</td>

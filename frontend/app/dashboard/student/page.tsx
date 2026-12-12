@@ -1245,8 +1245,7 @@ export default function StudentDashboardPage() {
                         className="rounded-2xl border-2 border-mint/40 bg-white p-5 shadow-sm flex flex-col justify-between space-y-4 hover:border-mint transition"
                       >
                         <div>
-                          <div className="flex items-center justify-between border-b border-sand pb-2">
-                            <span className="font-mono text-xs font-bold text-mint">{req.id}</span>
+                          <div className="flex items-center justify-end border-b border-sand pb-2">
                             <span className="rounded-full bg-mint/15 px-2.5 py-0.5 text-[11px] font-black text-mint">
                               موافق على السعر والميعاد المطلوب ✅
                             </span>
@@ -1333,8 +1332,7 @@ export default function StudentDashboardPage() {
                         className="rounded-2xl border-2 border-coral/30 bg-white p-5 shadow-sm flex flex-col justify-between space-y-4 hover:border-coral transition"
                       >
                         <div>
-                          <div className="flex items-center justify-between border-b border-sand pb-2">
-                            <span className="font-mono text-xs font-bold text-coral">{req.id}</span>
+                          <div className="flex items-center justify-end border-b border-sand pb-2">
                             <span className="rounded-full bg-coral/15 px-2.5 py-0.5 text-[11px] font-black text-coral">
                               عرض تفاوض معلق ⏳
                             </span>
@@ -1429,12 +1427,11 @@ export default function StudentDashboardPage() {
                           </span>
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <code className="font-mono text-xs font-bold text-coral">{req.id}</code>
                               <span className="rounded-full bg-sun/25 px-2.5 py-0.5 text-[11px] font-black text-ink">
                                 معروضة في رادار المدرسين ⏳
                               </span>
                               {req.faculty && (
-                                <span className="rounded-full bg-lilac/25 text-purple-900 border border-lilac/40 px-2.5 py-0.5 text-[11px] font-black flex items-center gap-1">
+                                <span className="rounded-full bg-lilac/25 text-purple-900 dark:text-purple-200 border border-lilac/40 px-2.5 py-0.5 text-[11px] font-black flex items-center gap-1">
                                   🏛️ {req.faculty}
                                 </span>
                               )}
@@ -1690,13 +1687,10 @@ export default function StudentDashboardPage() {
                 {filteredRequests.length > 0 ? (
                   <div className="space-y-4">
                     {filteredRequests.map((r) => (
-                      <div key={r.id} className="rounded-3xl border border-sand bg-white p-6 shadow-sm space-y-4 transition hover:shadow-md">
+                      <div key={r.id} className="rounded-3xl border border-sand bg-white p-4 sm:p-6 shadow-sm space-y-4 transition hover:shadow-md overflow-hidden">
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand pb-4">
-                          <div>
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <code className="font-mono text-xs font-bold text-ink/60 bg-ink/5 px-2 py-0.5 rounded">
-                                {r.id}
-                              </code>
                               {r.isGroup && (
                                 <span className="rounded-full bg-coral/15 text-coral border border-coral/30 px-2.5 py-0.5 text-xs font-black flex items-center gap-1">
                                   <Users className="h-3 w-3" />
@@ -1712,17 +1706,17 @@ export default function StudentDashboardPage() {
                                 {r.statusLabel}
                               </span>
                               {r.faculty && (
-                                <span className="rounded-full bg-lilac/25 text-purple-900 border border-lilac/40 px-2.5 py-0.5 text-xs font-black flex items-center gap-1">
+                                <span className="rounded-full bg-lilac/25 text-purple-900 dark:text-purple-200 border border-lilac/40 px-2.5 py-0.5 text-xs font-black flex items-center gap-1">
                                   🏛️ {r.faculty}
                                 </span>
                               )}
                               {r.academicYear && (
-                                <span className="rounded-full bg-amber-500/15 text-amber-900 border border-amber-500/30 px-2.5 py-0.5 text-xs font-black flex items-center gap-1">
+                                <span className="rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/30 px-2.5 py-0.5 text-xs font-black flex items-center gap-1">
                                   🎓 {r.academicYear}
                                 </span>
                               )}
                             </div>
-                            <h3 className="text-lg font-black text-ink mt-1 flex flex-wrap items-center gap-2">
+                            <h3 className="text-base sm:text-lg font-black text-ink mt-1 flex flex-wrap items-center gap-2 break-words">
                               <span>
                                 {r.subject && r.subject !== r.topic ? (
                                   <>
@@ -1734,13 +1728,13 @@ export default function StudentDashboardPage() {
                               </span>
                             </h3>
                           </div>
-                          <div className="text-left">
+                          <div className="text-left shrink-0">
                             <div className="text-xs font-bold text-ink/40">الميزانية الأصلية</div>
                             <div className="text-lg font-black text-coral">{r.budget} ج.م</div>
                           </div>
                         </div>
 
-                        <p className="text-xs text-ink/70 leading-relaxed">
+                        <p className="text-xs text-ink/70 leading-relaxed break-words [overflow-wrap:anywhere]">
                           {r.description}
                         </p>
 
