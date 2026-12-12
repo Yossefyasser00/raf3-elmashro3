@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import SessionPdfAttachments, { SessionPdfAttachment } from "../../../components/SessionPdfAttachments";
+import SessionPrepCard, { normalizeMeetUrl } from "../../../components/SessionPrepCard";
 import {
   LayoutDashboard,
   FileText,
@@ -590,12 +591,18 @@ export default function StudentDashboardPage() {
               name: request.booking.tutor?.user?.fullName ?? "المدرس",
               phone: "",
               rating: request.booking.tutor?.ratingAvg ?? 5.0,
-              meetingUrl: request.booking.tutor?.meetingUrl ?? undefined,
+              meetingUrl:
+                request.booking.meetUrl ||
+                (request.status === "IN_PROGRESS" ? request.booking.tutor?.meetingUrl : undefined) ||
+                undefined,
             } : request.selectedTutorId ? {
               name: request.matches?.find((m: any) => m.tutorId === request.selectedTutorId)?.tutor?.user?.fullName ?? "المدرس",
               phone: "",
               rating: request.matches?.find((m: any) => m.tutorId === request.selectedTutorId)?.tutor?.ratingAvg ?? 5.0,
-              meetingUrl: request.matches?.find((m: any) => m.tutorId === request.selectedTutorId)?.tutor?.meetingUrl ?? undefined,
+              meetingUrl:
+                request.status === "IN_PROGRESS"
+                  ? request.matches?.find((m: any) => m.tutorId === request.selectedTutorId)?.tutor?.meetingUrl ?? undefined
+                  : undefined,
             } : undefined,
             attachments: request.attachments ?? [],
           };
@@ -1464,101 +1471,36 @@ export default function StudentDashboardPage() {
                 </div>
               )}
 
-              {/* Confirmed Active Session Banner */}
-              {requests.filter(r => r.status === "CONFIRMED" || r.status === "IN_PROGRESS").map(req => {
-                const hasStarted = !!req.selectedTutor?.meetingUrl || req.status === "IN_PROGRESS";
-                const meetUrl = req.selectedTutor?.meetingUrl;
-
-                return (
-                  <div
-                    key={req.id}
-                    className={`rounded-3xl border-2 p-6 shadow-sm space-y-3 transition ${
-                      hasStarted && meetUrl
-                        ? "border-emerald-500 bg-gradient-to-br from-emerald-500/15 via-white to-cream"
-                        : "border-sun/60 bg-gradient-to-br from-sun/10 via-white to-cream"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
-                        <div
-                          className={`flex h-14 w-14 items-center justify-center rounded-2xl text-white text-2xl shadow-md ${
-                            hasStarted && meetUrl
-                              ? "bg-emerald-600 shadow-emerald-600/30 animate-bounce-slow"
-                              : "bg-sun text-ink shadow-sun/30"
-                          }`}
-                        >
-                          <Video className="h-7 w-7" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            {hasStarted && meetUrl ? (
-                              <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-black text-emerald-800 animate-pulse">
-                                🔴 المدرس بدأ المحاضرة الآن على Google Meet!
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-sun/25 px-2.5 py-0.5 text-[11px] font-black text-ink">
-                                ⏳ الجلسة مؤكدة — في انتظار فتح المدرس للقاعة كـ Host
-                              </span>
-                            )}
-                            <span className="text-xs font-bold text-ink/50">{req.preferredTime}</span>
-                          </div>
-                          <h3 className="text-lg font-black text-ink mt-0.5">
-                            {req.subject} — {req.topic} مع {req.selectedTutor?.name}
-                          </h3>
-                          <p className="text-xs text-ink/60">
-                            {hasStarted && meetUrl
-                              ? "اضغط على الزر الأخضر للدخول فوراً في نفس جلسة Google Meet مع المدرس."
-                              : "بمجرد أن يضغط المدرس على بدء الجلسة، سيتاح لك زر الدخول الأخضر فوراً تلقائياً."}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {hasStarted && meetUrl ? (
-                          <>
-                            <a
-                              href={meetUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="rounded-full bg-emerald-600 px-6 py-3 text-xs font-black text-white hover:bg-emerald-700 transition shadow-lg shadow-emerald-600/25 flex items-center gap-1.5 animate-pulse-slow"
-                            >
-                              <Video className="h-4 w-4" />
-                              <span>انضمام للمحاضرة مع المدرس الآن (Google Meet) 🚀</span>
-                            </a>
-                            <button
-                              onClick={() => {
-                                navigator.clipboard.writeText(meetUrl);
-                                triggerToast("📋 تم نسخ رابط Google Meet بنجاح!");
-                              }}
-                              className="rounded-full border border-sand bg-white px-3.5 py-2.5 text-xs font-bold text-ink hover:bg-sand transition"
-                              title="نسخ رابط المحاضرة"
-                            >
-                              نسخ الرابط 📋
-                            </button>
-                          </>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-full bg-ink/5 px-4 py-2.5 text-xs font-bold text-ink/50 flex items-center gap-2">
-                              <Clock className="h-3.5 w-3.5 animate-spin text-sun" />
-                              <span>في انتظار قيام المدرس ببدء الجلسة وإضافة رابط Google Meet...</span>
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <SessionPdfAttachments
-                      requestId={req.id}
-                      attachments={req.attachments}
-                      canUpload={true}
-                      title="📎 ملفات الجلسة (pdf الشرح\الحل)"
-                      uploadLabel="+ رفع ملف PDF"
-                      emptyText="يمكنك رفع ملف PDF للدرس أو الأسئلة ليشاهده المدرس قبل دخول Google Meet."
-                      onNotify={triggerToast}
-                    />
-                  </div>
-                );
-              })}
+              {/* Confirmed / Active Session Ready Card (واجهة الاستعداد للحصة) */}
+              {requests.filter(r => (r.status === "CONFIRMED" || r.status === "IN_PROGRESS") && r.mode === "ONLINE").map(req => (
+                <SessionPrepCard
+                  key={req.id}
+                  role="STUDENT"
+                  requestId={req.id}
+                  subject={req.subject}
+                  topic={req.topic}
+                  preferredTime={req.preferredTime}
+                  tutorName={req.selectedTutor?.name || "المدرس"}
+                  studentName={req.student?.fullName || "الطالب"}
+                  isGroup={!!req.isGroup}
+                  groupMembersCount={
+                    req.groupMembers
+                      ? req.groupMembers.filter((m: any) => m.status === "ACCEPTED").length + 1
+                      : 1
+                  }
+                  isLive={req.status === "IN_PROGRESS"}
+                  sessionMeetUrl={req.selectedTutor?.meetingUrl}
+                  attachments={req.attachments}
+                  priceEGP={req.budget}
+                  onNotify={triggerToast}
+                  onCompleteSession={
+                    req.status === "IN_PROGRESS"
+                      ? () => handleStudentCompleteSession(req.id)
+                      : undefined
+                  }
+                  completeLabel="إنهاء واستلام الشرح ✓"
+                />
+              ))}
             </div>
           )}
 
@@ -2037,76 +1979,41 @@ export default function StudentDashboardPage() {
                 </button>
               </div>
 
-              {/* IN_PROGRESS live banner */}
-              {requests.filter(r => r.status === "IN_PROGRESS" && r.mode === "ONLINE").map(req => (
-                <div
-                  key={req.id}
-                  className="rounded-3xl border-2 border-red-500 bg-gradient-to-r from-red-500/10 via-red-400/5 to-white p-6 shadow-xl animate-pulse-slow space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <span className="relative flex h-4 w-4">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75"></span>
-                        <span className="relative inline-flex h-4 w-4 rounded-full bg-red-600"></span>
-                      </span>
-                      <div>
-                        <h2 className="text-lg font-black text-red-600">
-                          🔴 الحصة مفتوحة الآن! المدرس بانتظارك في القاعة الافتراضية
-                        </h2>
-                        <p className="text-xs text-ink/60 mt-0.5">
-                          {req.subject} — {req.topic} | الميعاد المتفق عليه: {req.preferredTime}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {req.selectedTutor?.meetingUrl ? (
-                        <a
-                          href={req.selectedTutor.meetingUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded-2xl bg-red-600 px-6 py-3 text-sm font-black text-white hover:bg-red-700 transition shadow-lg shadow-red-600/30 flex items-center gap-2"
-                        >
-                          <Video className="h-4 w-4" />
-                          دخول محاضرة Google Meet الآن 🎥
-                        </a>
-                      ) : (
-                        <span className="rounded-2xl bg-amber-500/20 px-5 py-3 text-sm font-bold text-amber-900 flex items-center gap-2">
-                          <Clock className="h-4 w-4 animate-spin text-amber-600" />
-                          في انتظار فتح المدرس للقاعة...
-                        </span>
-                      )}
-                      {req.selectedTutor?.meetingUrl && (
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(req.selectedTutor!.meetingUrl!);
-                            triggerToast("📋 تم نسخ رابط Google Meet بنجاح!");
-                          }}
-                          className="rounded-2xl border border-red-200 bg-white px-4 py-3 text-xs font-black text-red-600 hover:bg-red-50"
-                        >
-                          نسخ الرابط 📋
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <SessionPdfAttachments
-                    requestId={req.id}
-                    attachments={req.attachments}
-                    canUpload={true}
-                    title="📎 ملفات الجلسة (pdf الشرح\الحل)"
-                    uploadLabel="+ رفع PDF"
-                    emptyText="ارفع ملف PDF ليشاهده المدرس قبل أو أثناء الجلسة."
-                    onNotify={triggerToast}
-                  />
-                </div>
+              {/* Active & Confirmed Online Ready Cards in Schedule */}
+              {requests.filter(r => (r.status === "IN_PROGRESS" || r.status === "CONFIRMED") && r.mode === "ONLINE").map(req => (
+                <SessionPrepCard
+                  key={`sched-prep-${req.id}`}
+                  role="STUDENT"
+                  requestId={req.id}
+                  subject={req.subject}
+                  topic={req.topic}
+                  preferredTime={req.preferredTime}
+                  tutorName={req.selectedTutor?.name || "المدرس"}
+                  studentName={req.student?.fullName || "الطالب"}
+                  isGroup={!!req.isGroup}
+                  groupMembersCount={
+                    req.groupMembers
+                      ? req.groupMembers.filter((m: any) => m.status === "ACCEPTED").length + 1
+                      : 1
+                  }
+                  isLive={req.status === "IN_PROGRESS"}
+                  sessionMeetUrl={req.selectedTutor?.meetingUrl}
+                  attachments={req.attachments}
+                  priceEGP={req.budget}
+                  onNotify={triggerToast}
+                  onCompleteSession={() => handleStudentCompleteSession(req.id)}
+                  completeLabel="إنهاء واستلام الشرح ✓"
+                />
               ))}
 
-              {/* Confirmed & Completed sessions list */}
+              {/* Remaining Confirmed / Completed / In-Person sessions list */}
               {(() => {
                 const sessionRequests = requests.filter(r =>
-                  ["CONFIRMED", "TUTOR_SELECTED", "IN_PROGRESS", "COMPLETED", "STUDENT_RATED"].includes(r.status)
+                  ["TUTOR_SELECTED", "COMPLETED", "STUDENT_RATED"].includes(r.status) ||
+                  ((r.status === "CONFIRMED" || r.status === "IN_PROGRESS") && r.mode !== "ONLINE")
                 );
 
-                if (sessionRequests.length === 0) {
+                if (sessionRequests.length === 0 && requests.filter(r => (r.status === "IN_PROGRESS" || r.status === "CONFIRMED") && r.mode === "ONLINE").length === 0) {
                   return (
                     <div className="rounded-3xl border border-dashed border-sand bg-cream p-12 text-center">
                       <div className="text-5xl mb-4">📭</div>
@@ -2734,24 +2641,28 @@ export default function StudentDashboardPage() {
 
                             {isAccepted && (
                               <div className="flex flex-wrap items-center gap-2">
-                                {(req?.status === "CONFIRMED" || req?.status === "IN_PROGRESS") && (
-                                  req?.booking?.tutor?.meetingUrl ? (
+                                {(req?.status === "CONFIRMED" || req?.status === "IN_PROGRESS") && (() => {
+                                  const groupMeetUrl = normalizeMeetUrl(
+                                    req?.booking?.meetUrl ||
+                                    (req?.status === "IN_PROGRESS" ? req?.booking?.tutor?.meetingUrl : null)
+                                  );
+                                  return req?.status === "IN_PROGRESS" && groupMeetUrl ? (
                                     <a
-                                      href={req.booking.tutor.meetingUrl}
+                                      href={groupMeetUrl}
                                       target="_blank"
                                       rel="noreferrer"
                                       className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-700 shadow-sm transition"
                                     >
                                       <Video className="h-3.5 w-3.5" />
-                                      دخول Google Meet الآن 🎥
+                                      انضمام إلى Google Meet الآن 🚀
                                     </a>
                                   ) : (
                                     <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3.5 py-2 text-xs font-bold text-amber-800">
                                       <Clock className="h-3.5 w-3.5 animate-spin" />
-                                      في انتظار فتح المدرس للقاعة...
+                                      بانتظار بدء المدرس للجلسة...
                                     </span>
-                                  )
-                                )}
+                                  );
+                                })()}
                                 <span className="text-xs text-ink/50">أنت مسجل كعضو في هذه الجلسة</span>
                               </div>
                             )}

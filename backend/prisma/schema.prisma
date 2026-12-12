@@ -498,6 +498,7 @@ model Booking {
   endsAt       DateTime
   priceEGP     Int
   locationNote String? // predefined/admin-approved meeting point for IN_PERSON
+  meetUrl      String? // رابط Google Meet الخاص بهذه الجلسة تحديداً
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 

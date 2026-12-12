@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import SessionPdfAttachments, { SessionPdfAttachment } from "../../../components/SessionPdfAttachments";
+import SessionPrepCard from "../../../components/SessionPrepCard";
 import {
   LayoutDashboard,
   Briefcase,
@@ -73,7 +74,9 @@ interface BookingItem {
   mode: "ONLINE" | "IN_PERSON";
   price: number;
   status: "مؤكدة" | "في انتظار الدفع" | "مكتملة";
+  requestStatus?: string;
   meetUrl?: string;
+  defaultMeetUrl?: string;
   isGroup?: boolean;
   groupMembersCount?: number;
   attachments?: SessionPdfAttachment[];
@@ -527,6 +530,10 @@ export default function TutorDashboardPage() {
             statusText = "في انتظار الدفع";
           }
           const { fullTitle } = extractRequestMetadata(booking.request);
+          const sessionMeetUrl =
+            booking.meetUrl ||
+            (reqStatus === "IN_PROGRESS" ? booking.tutor?.meetingUrl : undefined) ||
+            undefined;
           return {
             id: booking.id,
             requestId: booking.request?.id ?? booking.id,
@@ -537,7 +544,9 @@ export default function TutorDashboardPage() {
             mode: booking.teachingMode,
             price: booking.priceEGP ?? 0,
             status: statusText,
-            meetUrl: booking.tutor?.meetingUrl ?? booking.meetUrl ?? undefined,
+            requestStatus: reqStatus,
+            meetUrl: sessionMeetUrl,
+            defaultMeetUrl: booking.tutor?.meetingUrl ?? undefined,
             isGroup: !!booking.request?.isGroup,
             groupMembersCount: booking.request?.groupMembers ? booking.request.groupMembers.filter((m: any) => m.status === 'ACCEPTED').length + 1 : 1,
             attachments: booking.request?.attachments ?? [],
@@ -1273,67 +1282,37 @@ export default function TutorDashboardPage() {
                 ))}
               </div>
 
-              {/* Next Upcoming Session */}
-              {bookings.filter(b => b.status === "مؤكدة").slice(0, 1).map((b) => (
-                <div key={b.id} className="rounded-3xl border border-mint/40 bg-gradient-to-br from-mint/15 to-white p-6 shadow-sm space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-mint text-white text-2xl shadow">
-                        <Video className="h-7 w-7" />
-                      </div>
-                      <div>
-                        <span className="rounded-full bg-mint/20 px-2.5 py-0.5 text-[11px] font-black text-mint">
-                          جلستك القادمة: {b.date}
-                        </span>
-                        <h3 className="text-lg font-black text-ink mt-1">{b.subject} — مع الطالب: {b.student}</h3>
-                        <p className="text-xs text-ink/60">القيمة: {b.price} ج.م · الهاتف: {b.phone}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => handleCompleteBooking(b.id)}
-                        className="rounded-full border border-sand bg-white px-4 py-2 text-xs font-bold text-ink hover:bg-sand"
-                      >
-                        إنهاء واحتساب الأرباح ✓
-                      </button>
-                      {b.mode === "ONLINE" ? (
-                        b.meetUrl ? (
-                          <a
-                            href={b.meetUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-full bg-emerald-600 px-6 py-2 text-xs font-black text-white hover:bg-emerald-700 shadow-md shadow-emerald-600/20"
-                          >
-                            دخول المحاضرة (Host) 🎥
-                          </a>
-                        ) : (
-                          <button
-                            onClick={() => handleOpenHostMeetModal(b)}
-                            className="rounded-full bg-mint px-6 py-2 text-xs font-black text-white hover:brightness-95 shadow-md shadow-mint/20"
-                          >
-                            بدء الجلسة كـ Host 🎥
-                          </button>
-                        )
-                      ) : (
-                        <span className="rounded-full bg-ink/10 px-4 py-2 text-xs font-bold text-ink/60">
-                          🏫 حصة حضورية
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <SessionPdfAttachments
-                    requestId={b.requestId}
-                    attachments={b.attachments}
-                    canUpload={true}
-                    title="📎 ملفات الجلسة (PDF)"
-                    uploadLabel="+ رفع ملف PDF (بداية / نهاية الجلسة)"
-                    emptyText="ارفع ملف الشرح أو الحل (PDF) للطالب قبل بدء الجلسة أو بعد انتهائها."
-                    onChanged={loadDashboardData}
-                    onNotify={triggerToast}
-                  />
-                </div>
+              {/* Next Upcoming Session Ready Card (واجهة الاستعداد للحصة) */}
+              {bookings.filter(b => b.status === "مؤكدة" && b.mode === "ONLINE").slice(0, 1).map((b) => (
+                <SessionPrepCard
+                  key={`tutor-overview-prep-${b.id}`}
+                  role="TUTOR"
+                  requestId={b.requestId}
+                  subject={b.subject}
+                  preferredTime={b.date}
+                  tutorName={tutorFullName || "المدرس"}
+                  studentName={b.student}
+                  isGroup={!!b.isGroup}
+                  groupMembersCount={b.groupMembersCount || 1}
+                  isLive={b.requestStatus === "IN_PROGRESS"}
+                  sessionMeetUrl={b.meetUrl}
+                  defaultMeetUrl={b.defaultMeetUrl}
+                  attachments={b.attachments}
+                  priceEGP={b.price}
+                  onNotify={triggerToast}
+                  onSessionStarted={(url) => {
+                    setBookings((prev) =>
+                      prev.map((x) =>
+                        x.id === b.id
+                          ? { ...x, meetUrl: url, defaultMeetUrl: url, requestStatus: "IN_PROGRESS" }
+                          : x,
+                      ),
+                    );
+                    loadDashboardData();
+                  }}
+                  onCompleteSession={() => handleCompleteBooking(b.id)}
+                  completeLabel="إنهاء واحتساب الأرباح ✓"
+                />
               ))}
             </div>
           )}
@@ -1684,8 +1663,39 @@ export default function TutorDashboardPage() {
                 </div>
               </div>
 
-              <div className="space-y-3">
-                {bookings.map((b) => (
+              <div className="space-y-4">
+                {bookings.map((b) =>
+                  b.status === "مؤكدة" && b.mode === "ONLINE" ? (
+                    <SessionPrepCard
+                      key={b.id}
+                      role="TUTOR"
+                      requestId={b.requestId}
+                      subject={b.subject}
+                      preferredTime={b.date}
+                      tutorName={tutorFullName || "المدرس"}
+                      studentName={b.student}
+                      isGroup={!!b.isGroup}
+                      groupMembersCount={b.groupMembersCount || 1}
+                      isLive={b.requestStatus === "IN_PROGRESS"}
+                      sessionMeetUrl={b.meetUrl}
+                      defaultMeetUrl={b.defaultMeetUrl}
+                      attachments={b.attachments}
+                      priceEGP={b.price}
+                      onNotify={triggerToast}
+                      onSessionStarted={(url) => {
+                        setBookings((prev) =>
+                          prev.map((x) =>
+                            x.id === b.id
+                              ? { ...x, meetUrl: url, defaultMeetUrl: url, requestStatus: "IN_PROGRESS" }
+                              : x,
+                          ),
+                        );
+                        loadDashboardData();
+                      }}
+                      onCompleteSession={() => handleCompleteBooking(b.id)}
+                      completeLabel="إنهاء الجلسة ✓"
+                    />
+                  ) : (
                   <div key={b.id} className="rounded-3xl border border-sand bg-white p-5 shadow-sm space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div className="flex items-center gap-4">
@@ -1725,50 +1735,9 @@ export default function TutorDashboardPage() {
                             >
                               إنهاء الجلسة ✓
                             </button>
-                            {b.mode === "ONLINE" ? (
-                              <div className="flex items-center gap-2">
-                                {b.meetUrl ? (
-                                  <>
-                                    <a
-                                      href={b.meetUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-black text-white hover:bg-emerald-700 transition shadow-sm flex items-center gap-1.5"
-                                    >
-                                      <span>دخول المحاضرة (Host) 🎥</span>
-                                    </a>
-                                    <button
-                                      onClick={() => {
-                                        navigator.clipboard.writeText(b.meetUrl!);
-                                        triggerToast("📋 تم نسخ رابط Google Meet بنجاح!");
-                                      }}
-                                      className="rounded-full border border-sand bg-white px-3 py-2 text-xs font-bold text-ink/70 hover:bg-sand"
-                                      title="نسخ رابط المحاضرة"
-                                    >
-                                      📋
-                                    </button>
-                                    <button
-                                      onClick={() => handleOpenHostMeetModal(b)}
-                                      className="rounded-full border border-sand bg-white px-3 py-2 text-xs font-bold text-ink/50 hover:text-ink"
-                                      title="تغيير أو تحديث الرابط"
-                                    >
-                                      ⚙️
-                                    </button>
-                                  </>
-                                ) : (
-                                  <button
-                                    onClick={() => handleOpenHostMeetModal(b)}
-                                    className="rounded-full bg-emerald-600 px-5 py-2 text-xs font-black text-white hover:bg-emerald-700 transition shadow-sm flex items-center gap-1.5 animate-pulse-slow"
-                                  >
-                                    <span>بدء الجلسة كـ Host (Google Meet) 🎥</span>
-                                  </button>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="rounded-full bg-ink/10 px-3.5 py-2 text-xs font-bold text-ink/60">
-                                🏫 حضوري
-                              </span>
-                            )}
+                            <span className="rounded-full bg-ink/10 px-3.5 py-2 text-xs font-bold text-ink/60">
+                              🏫 حضوري
+                            </span>
                           </>
                         )}
                         {b.status === "مكتملة" && (
@@ -1807,7 +1776,8 @@ export default function TutorDashboardPage() {
                       onNotify={triggerToast}
                     />
                   </div>
-                ))}
+                  ),
+                )}
               </div>
             </div>
           )}

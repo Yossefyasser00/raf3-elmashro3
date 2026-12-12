@@ -699,11 +699,25 @@ export class RequestsService {
       throw new BadRequestException('الجلسة في انتظار تأكيد استلام الدفع من إدارة المنصة أولاً');
     }
 
-    if (meetingUrl && tutorProfile) {
-      await this.prisma.tutorProfile.update({
-        where: { id: tutorProfile.id },
-        data: { meetingUrl: meetingUrl.trim() },
-      });
+    let normalizedUrl = (meetingUrl || '').trim();
+    if (normalizedUrl && !/^https?:\/\//i.test(normalizedUrl)) {
+      normalizedUrl = `https://${normalizedUrl}`;
+    }
+    const effectiveUrl = normalizedUrl || tutorProfile?.meetingUrl || '';
+
+    if (effectiveUrl) {
+      if (tutorProfile) {
+        await this.prisma.tutorProfile.update({
+          where: { id: tutorProfile.id },
+          data: { meetingUrl: effectiveUrl },
+        });
+      }
+      if (request.booking) {
+        await this.prisma.booking.update({
+          where: { id: request.booking.id },
+          data: { meetUrl: effectiveUrl },
+        });
+      }
     }
 
     if (
