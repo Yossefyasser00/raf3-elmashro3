@@ -125,7 +125,15 @@ export class RequestsService {
         ...(status ? { status } : {}),
       },
       include: {
-        student: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
+        student: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            avatarUrl: true,
+            studentProfile: { select: { facultyName: true, gradeLevel: true } },
+          },
+        },
         groupMembers: {
           include: {
             user: { select: { id: true, username: true, fullName: true, avatarUrl: true } },

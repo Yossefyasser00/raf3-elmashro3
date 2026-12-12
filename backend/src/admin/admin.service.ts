@@ -168,7 +168,7 @@ export class AdminService {
         data: tutorsWithoutApp.map((u) => ({
           userId: u.id,
           universityName: 'جامعة المنصورة',
-          facultyName: 'كلية الهندسة / العلوم',
+          facultyName: u.tutorProfile?.facultyName || 'غير محدد',
           experienceSummary: u.tutorProfile?.bio ?? 'طلب انضمام مسجل كمدرس',
           preferredMode: u.tutorProfile?.teachingMode ?? TeachingMode.BOTH,
           status: u.tutorProfile?.isVerified
@@ -427,6 +427,7 @@ export class AdminService {
           where: { userId: application.userId },
           create: {
             userId: application.userId,
+            facultyName: application.facultyName || null,
             bio: application.experienceSummary ?? 'مدرس معتمد في فك زنقة',
             teachingMode: application.preferredMode,
             isVerified: true,
@@ -435,6 +436,7 @@ export class AdminService {
             priceMaxEGP: 400,
           },
           update: {
+            ...(application.facultyName ? { facultyName: application.facultyName } : {}),
             isVerified: true,
             verifiedAt: new Date(),
             teachingMode: application.preferredMode,
@@ -531,8 +533,18 @@ export class AdminService {
       where,
       include: {
         student: {
-          select: { id: true, fullName: true, email: true, phone: true },
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            phone: true,
+            studentProfile: {
+              select: { facultyName: true, gradeLevel: true },
+            },
+          },
         },
+        university: { select: { id: true, name: true } },
+        faculty: { select: { id: true, name: true } },
         subject: { select: { id: true, name: true } },
         topic: { select: { id: true, name: true } },
         booking: {
@@ -629,6 +641,11 @@ export class AdminService {
         roles: true,
         studentProfile: true,
         tutorProfile: true,
+        tutorApplications: {
+          select: { facultyName: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,

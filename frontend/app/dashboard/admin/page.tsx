@@ -90,6 +90,8 @@ interface UserItem {
   role: "STUDENT" | "TUTOR" | "ADMIN";
   isActive: boolean;
   joinedAt: string;
+  facultyName?: string | null;
+  gradeLevel?: string | null;
   collegeCardFileName?: string | null;
   tutorProfile?: {
     id: string;
@@ -764,6 +766,11 @@ export default function AdminDashboardPage() {
       setUsers(allUsers.map((user: any): UserItem => {
         const roles = user.roles?.map((item: any) => item.role) ?? [];
         const role = roles.includes("ADMIN") ? "ADMIN" : roles.includes("TUTOR") ? "TUTOR" : "STUDENT";
+        const facultyName =
+          user.studentProfile?.facultyName ||
+          user.tutorProfile?.facultyName ||
+          user.tutorApplications?.[0]?.facultyName ||
+          null;
         return {
           id: user.id,
           name: user.fullName,
@@ -772,6 +779,8 @@ export default function AdminDashboardPage() {
           role,
           isActive: user.isActive,
           joinedAt: new Date(user.createdAt).toLocaleString("ar-EG"),
+          facultyName,
+          gradeLevel: user.studentProfile?.gradeLevel ?? null,
           collegeCardFileName: user.studentProfile?.collegeCardFileName ?? null,
           tutorProfile: user.tutorProfile ? {
             id: user.tutorProfile.id,
@@ -1504,7 +1513,8 @@ export default function AdminDashboardPage() {
       !userSearch ||
       u.name.toLowerCase().includes(userSearch.toLowerCase()) ||
       u.email.toLowerCase().includes(userSearch.toLowerCase()) ||
-      u.phone.includes(userSearch);
+      u.phone.includes(userSearch) ||
+      (u.facultyName || "").toLowerCase().includes(userSearch.toLowerCase());
     return matchRole && matchSearch;
   });
 
@@ -2166,7 +2176,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-3">
                   <input
                     type="text"
-                    placeholder="بحث بالاسم أو البريد..."
+                    placeholder="بحث بالاسم أو البريد أو الكلية..."
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     className="rounded-full border border-sand bg-cream/40 py-2 px-4 text-xs font-semibold outline-none focus:border-lilac"
@@ -2185,11 +2195,12 @@ export default function AdminDashboardPage() {
               </div>
 
               <div className="rounded-3xl border border-sand bg-white p-4 sm:p-6 shadow-sm overflow-x-auto">
-                <table className="w-full min-w-[700px] text-sm">
+                <table className="w-full min-w-[780px] text-sm">
                   <thead>
                     <tr className="border-b border-sand text-right text-xs font-black text-ink/50">
                       <th className="py-3 pr-2">المستخدم</th>
                       <th className="py-3 pr-2">الرول الحالي</th>
+                      <th className="py-3 pr-2">الكلية</th>
                       <th className="py-3 pr-2">كارنيه الكلية</th>
                       <th className="py-3 pr-2">تاريخ الانضمام</th>
                       <th className="py-3 pr-2">الحالة</th>
@@ -2220,6 +2231,18 @@ export default function AdminDashboardPage() {
                           >
                             {u.role === "ADMIN" ? "👑 أدمن" : u.role === "TUTOR" ? "👨‍🏫 مدرس" : "🎓 طالب"}
                           </span>
+                        </td>
+                        <td className="py-3.5 pr-2 text-xs text-ink/80">
+                          {u.facultyName ? (
+                            <span className="inline-flex rounded-full bg-cream px-2.5 py-1 text-[11px] font-black text-ink">
+                              {u.facultyName}
+                            </span>
+                          ) : (
+                            <span className="text-ink/40">غير محددة</span>
+                          )}
+                          {u.gradeLevel && (
+                            <div className="mt-1 text-[10px] font-bold text-ink/50">الصف {u.gradeLevel}</div>
+                          )}
                         </td>
                         <td className="py-3.5 pr-2 text-xs text-ink/70">
                           {u.collegeCardFileName ? (

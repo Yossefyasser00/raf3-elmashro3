@@ -269,6 +269,7 @@ model StudentProfile {
   academicYear       Int?
   collegeCardFileName String?
   gradeLevel          String?
+  facultyName         String?
   pointsBalance       Int     @default(0)
 
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -283,6 +284,7 @@ model TutorProfile {
   universityId String?
   facultyId    String?
   departmentId String?
+  facultyName  String?
   bio          String?
   teachingMode TeachingMode @default(BOTH)
   priceMinEGP  Int?

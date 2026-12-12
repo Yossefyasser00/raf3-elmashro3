@@ -31,6 +31,10 @@ export class RegisterDto {
   @IsString()
   gradeLevel?: string | null;
 
+  @IsOptional()
+  @IsString()
+  facultyName?: string | null;
+
   // Every account starts as at least STUDENT; applying to also
   // become a TUTOR happens through TutorApplication, not here.
   @IsEnum(InitialRole)

@@ -47,6 +47,7 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
+    const facultyName = dto.facultyName?.trim() || null;
 
     try {
       const user = await this.prisma.user.create({
@@ -63,6 +64,7 @@ export class AuthService {
                   create: {
                     ...(dto.collegeCardFileName ? { collegeCardFileName: dto.collegeCardFileName } : {}),
                     ...(dto.gradeLevel ? { gradeLevel: dto.gradeLevel } : {}),
+                    ...(facultyName ? { facultyName } : {}),
                   },
                 },
               }
@@ -71,6 +73,7 @@ export class AuthService {
                   tutorProfile: {
                     create: {
                       bio: dto.gradeLevel || 'مدرس مسجل بانتظار اعتماد الإدارة',
+                      ...(facultyName ? { facultyName } : {}),
                       isVerified: false,
                       rankingScore: 80,
                       ratingAvg: 5.0,
@@ -79,7 +82,7 @@ export class AuthService {
                   tutorApplications: {
                     create: {
                       universityName: 'جامعة المنصورة',
-                      facultyName: 'كلية الهندسة / العلوم',
+                      facultyName: facultyName || 'غير محدد',
                       experienceSummary: dto.gradeLevel || 'طلب انضمام جديد كمدرس',
                       preferredMode: TeachingMode.BOTH,
                       status: TutorApplicationStatus.PENDING,

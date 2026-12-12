@@ -121,7 +121,13 @@ export class TutorsService {
         status: { in: [RequestStatus.PUBLISHED, RequestStatus.MATCHING] },
       },
       include: {
-        student: { select: { fullName: true, avatarUrl: true } },
+        student: {
+          select: {
+            fullName: true,
+            avatarUrl: true,
+            studentProfile: { select: { facultyName: true, gradeLevel: true } },
+          },
+        },
         subject: true,
         topic: true,
         university: true,
@@ -151,7 +157,12 @@ export class TutorsService {
         request: {
           include: {
             student: {
-              select: { fullName: true, email: true, phone: true },
+              select: {
+                fullName: true,
+                email: true,
+                phone: true,
+                studentProfile: { select: { facultyName: true, gradeLevel: true } },
+              },
             },
             subject: true,
             topic: true,

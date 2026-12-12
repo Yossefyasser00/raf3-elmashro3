@@ -12,6 +12,7 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [initialRole, setInitialRole] = useState<Role>("STUDENT");
+  const [facultyName, setFacultyName] = useState<string>("");
   const [gradeLevel, setGradeLevel] = useState<string>("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -37,6 +38,7 @@ export default function RegisterPage() {
             phone,
             password,
             initialRole,
+            facultyName: facultyName.trim() || null,
             gradeLevel: gradeLevel || null,
           }),
         },
@@ -183,6 +185,22 @@ export default function RegisterPage() {
           </div>
 
 
+
+          <div>
+            <label htmlFor="facultyName" className="mb-2 block text-sm font-bold text-ink dark:text-slate-200">
+              الكلية
+            </label>
+            <input
+              id="facultyName"
+              type="text"
+              required
+              minLength={2}
+              value={facultyName}
+              onChange={(e) => setFacultyName(e.target.value)}
+              placeholder="مثال: كلية الهندسة، كلية الصيدلة، كلية التجارة..."
+              className="w-full rounded-2xl border border-sand bg-white p-3.5 text-sm text-ink outline-none transition placeholder:text-ink/40 focus:border-coral dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
+            />
+          </div>
 
           <div>
             <label htmlFor="gradeLevel" className="mb-2 block text-sm font-bold text-ink dark:text-slate-200">
