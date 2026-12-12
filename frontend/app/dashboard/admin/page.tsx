@@ -92,7 +92,6 @@ interface UserItem {
   joinedAt: string;
   facultyName?: string | null;
   gradeLevel?: string | null;
-  collegeCardFileName?: string | null;
   tutorProfile?: {
     id: string;
     bio?: string;
@@ -359,7 +358,6 @@ export default function AdminDashboardPage() {
   const [rejectionModalApp, setRejectionModalApp] = useState<TeacherApp | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [selectedReq, setSelectedReq] = useState<StudentReq | null>(null);
-  const [selectedCollegeCard, setSelectedCollegeCard] = useState<string | null>(null);
   const [workshopForm, setWorkshopForm] = useState({
     title: "",
     description: "",
@@ -620,14 +618,6 @@ export default function AdminDashboardPage() {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
-  function isRenderableCollegeCard(value?: string | null) {
-    return !!value && (
-      value.startsWith("data:image/") ||
-      value.startsWith("/") ||
-      /^https?:\/\//.test(value)
-    );
-  }
-
   async function loadAdminData(showFeedback = false) {
     const token = localStorage.getItem("fz_token");
     const refresh = localStorage.getItem("fz_refresh");
@@ -781,7 +771,6 @@ export default function AdminDashboardPage() {
           joinedAt: new Date(user.createdAt).toLocaleString("ar-EG"),
           facultyName,
           gradeLevel: user.studentProfile?.gradeLevel ?? null,
-          collegeCardFileName: user.studentProfile?.collegeCardFileName ?? null,
           tutorProfile: user.tutorProfile ? {
             id: user.tutorProfile.id,
             bio: user.tutorProfile.bio ?? "",
@@ -1533,31 +1522,6 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {selectedCollegeCard && isRenderableCollegeCard(selectedCollegeCard) && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4"
-          onClick={() => setSelectedCollegeCard(null)}
-        >
-          <div
-            className="relative w-full max-w-3xl rounded-3xl border border-sand bg-white p-3 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setSelectedCollegeCard(null)}
-              className="absolute left-3 top-3 z-10 rounded-full bg-white/90 px-3 py-1 text-xs font-black text-ink shadow-sm"
-            >
-              إغلاق
-            </button>
-            <img
-              src={selectedCollegeCard}
-              alt="كارنيه الكلية"
-              className="max-h-[80vh] w-full rounded-2xl object-contain bg-cream"
-            />
-          </div>
-        </div>
-      )}
-
       {selectedPaymentScreenshot && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4"
@@ -2201,7 +2165,6 @@ export default function AdminDashboardPage() {
                       <th className="py-3 pr-2">المستخدم</th>
                       <th className="py-3 pr-2">الرول الحالي</th>
                       <th className="py-3 pr-2">الكلية</th>
-                      <th className="py-3 pr-2">كارنيه الكلية</th>
                       <th className="py-3 pr-2">تاريخ الانضمام</th>
                       <th className="py-3 pr-2">الحالة</th>
                       <th className="py-3 pl-2 text-center">تغيير الصلاحيات والحساب</th>
@@ -2242,25 +2205,6 @@ export default function AdminDashboardPage() {
                           )}
                           {u.gradeLevel && (
                             <div className="mt-1 text-[10px] font-bold text-ink/50">الصف {u.gradeLevel}</div>
-                          )}
-                        </td>
-                        <td className="py-3.5 pr-2 text-xs text-ink/70">
-                          {u.collegeCardFileName ? (
-                            isRenderableCollegeCard(u.collegeCardFileName) ? (
-                              <button
-                                type="button"
-                                onClick={() => setSelectedCollegeCard(u.collegeCardFileName ?? null)}
-                                className="rounded-full bg-lilac/10 px-3 py-1.5 text-[11px] font-black text-lilac transition hover:bg-lilac hover:text-white"
-                              >
-                                فتح الصورة
-                              </button>
-                            ) : (
-                              <span className="inline-flex rounded-full bg-cream px-2.5 py-1 text-[11px] font-black text-ink/70">
-                                {u.collegeCardFileName}
-                              </span>
-                            )
-                          ) : (
-                            <span className="text-ink/40">غير موجود</span>
                           )}
                         </td>
                         <td className="py-3.5 pr-2 text-xs text-ink/60">{u.joinedAt}</td>
