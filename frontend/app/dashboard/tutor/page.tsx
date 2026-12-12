@@ -30,10 +30,11 @@ import {
   Brain,
   FileText,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import NotificationBell from "@/components/NotificationBell";
+import { authFetch, SessionExpiredError } from "@/lib/api";
 
 interface LeadItem {
   id: string;
@@ -423,6 +424,8 @@ export default function TutorDashboardPage() {
 
   // Toast
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const isLoadingDashboardRef = useRef(false);
+  const hasLoadedDashboardOnceRef = useRef(false);
 
   function triggerToast(msg: string) {
     setToastMsg(msg);
@@ -437,38 +440,32 @@ export default function TutorDashboardPage() {
   }
 
   async function loadDashboardData() {
+    if (isLoadingDashboardRef.current) return;
     const token = localStorage.getItem("fz_token");
-    if (!token) {
+    const refresh = localStorage.getItem("fz_refresh");
+    if (!token && !refresh) {
       window.location.href = "/login";
       return;
     }
 
+    isLoadingDashboardRef.current = true;
     try {
-      const [leadsResponse, bookingsResponse, payoutsResponse, workshopsResponse, enrollmentsResponse, reviewsResponse] = await Promise.all([
-        fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/tutors/leads`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        ),
-        fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/tutors/bookings`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        ),
-        fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/payouts/my`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        ),
-        fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/workshops/my`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        ),
-        fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/workshops/tutor-enrollments`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        ),
-        fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/tutors/reviews`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        ),
+      const [
+        leadsResponse,
+        bookingsResponse,
+        payoutsResponse,
+        workshopsResponse,
+        enrollmentsResponse,
+        reviewsResponse,
+        profileResponse,
+      ] = await Promise.all([
+        authFetch("/tutors/leads"),
+        authFetch("/tutors/bookings"),
+        authFetch("/payouts/my"),
+        authFetch("/workshops/my"),
+        authFetch("/workshops/tutor-enrollments"),
+        authFetch("/tutors/reviews"),
+        authFetch("/tutors/me/profile"),
       ]);
 
       if (leadsResponse.status === 401 || leadsResponse.status === 403) {
@@ -601,11 +598,6 @@ export default function TutorDashboardPage() {
         setReviews(revData);
       }
 
-      // Load Profile & Subjects
-      const profileResponse = await fetch(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/tutors/me/profile`,
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
       if (profileResponse.ok) {
         const { profile, allSubjects } = await profileResponse.json();
         setTutorProfileId(profile.id);
@@ -620,8 +612,18 @@ export default function TutorDashboardPage() {
         setMySubjects(userSubs);
         setAvailableSubjects(allSubjects?.map((s: any) => s.name).filter(Boolean) || []);
       }
-    } catch {
-      triggerToast("تعذر تحميل بيانات اللوحة من السيرفر");
+
+      hasLoadedDashboardOnceRef.current = true;
+    } catch (err) {
+      if (err instanceof SessionExpiredError) {
+        window.location.href = "/login";
+        return;
+      }
+      if (!hasLoadedDashboardOnceRef.current) {
+        triggerToast("تعذر تحميل بيانات اللوحة من السيرفر");
+      }
+    } finally {
+      isLoadingDashboardRef.current = false;
     }
   }
 
@@ -689,10 +691,19 @@ export default function TutorDashboardPage() {
     loadDashboardData();
 
     const intervalId = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       loadDashboardData();
-    }, 15000);
+    }, 25000);
 
-    return () => clearInterval(intervalId);
+    const onVisibility = () => {
+      if (!document.hidden) loadDashboardData();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   // Accept Lead Directly (Same price & time requested by student)

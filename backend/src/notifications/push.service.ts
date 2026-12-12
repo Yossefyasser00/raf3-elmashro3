@@ -118,7 +118,7 @@ export class PushService implements OnModuleInit {
   /** Get recent in-app notifications for a user & trigger throttled session reminders */
   async getUserNotifications(userId: string) {
     const now = Date.now();
-    if (now - this.lastReminderCheckAt > 60 * 1000) {
+    if (now - this.lastReminderCheckAt > 3 * 60 * 1000) {
       this.lastReminderCheckAt = now;
       // Run non-blocking so response is instant
       this.checkAndSendSessionReminders().catch(() => {});

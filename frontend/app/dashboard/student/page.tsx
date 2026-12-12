@@ -42,7 +42,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import NotificationBell from "@/components/NotificationBell";
-import { authFetch, compressImageToDataUrl } from "@/lib/api";
+import { authFetch, compressImageToDataUrl, SessionExpiredError } from "@/lib/api";
 
 interface TutorMatch {
   tutorId: string;
@@ -488,18 +488,26 @@ export default function StudentDashboardPage() {
   }
 
   useEffect(() => {
+    let inFlight = false;
+    let hasLoadedOnce = false;
+
     async function loadRequests() {
+      if (inFlight) return;
       const token = localStorage.getItem("fz_token");
-      if (!token) {
+      const refresh = localStorage.getItem("fz_refresh");
+      if (!token && !refresh) {
         window.location.href = "/login";
         return;
       }
 
+      inFlight = true;
       try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/requests/my`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
+        const [response, pointsRes, enrollRes, invitesRes] = await Promise.all([
+          authFetch("/requests/my"),
+          authFetch("/points/my").catch(() => null),
+          authFetch("/workshops/my-enrollments").catch(() => null),
+          authFetch("/requests/group/invitations").catch(() => null),
+        ]);
 
         if (response.status === 401 || response.status === 403) {
           localStorage.removeItem("fz_token");
@@ -594,44 +602,49 @@ export default function StudentDashboardPage() {
         }),
       );
 
-        // Fetch Live Points Balance & Redeemed Coupons
-        const pointsRes = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/points/my`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        if (pointsRes.ok) {
+        if (pointsRes && pointsRes.ok) {
           const pointsData = await pointsRes.json();
           setPoints(pointsData.pointsBalance ?? 0);
           setRedeemedCoupons(pointsData.redeemedCoupons ?? []);
         }
 
-        // Fetch workshop enrollments for invoices
-        const enrollRes = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/workshops/my-enrollments`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        if (enrollRes.ok) {
+        if (enrollRes && enrollRes.ok) {
           const enrollData = await enrollRes.json();
           setWorkshopEnrollments(enrollData);
         }
 
-        // Fetch Group Invitations
-        const invitesRes = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"}/api/v1/requests/group/invitations`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        if (invitesRes.ok) {
+        if (invitesRes && invitesRes.ok) {
           const invitesData = await invitesRes.json();
           setGroupInvitations(Array.isArray(invitesData) ? invitesData : []);
         }
-      } catch {
-        triggerToast("تعذر تحميل زنقاتك من السيرفر");
+
+        hasLoadedOnce = true;
+      } catch (err) {
+        if (err instanceof SessionExpiredError) {
+          window.location.href = "/login";
+          return;
+        }
+        if (!hasLoadedOnce) {
+          triggerToast("تعذر تحميل زنقاتك من السيرفر");
+        }
+      } finally {
+        inFlight = false;
       }
     }
 
     loadRequests();
-    const interval = setInterval(loadRequests, 4000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadRequests();
+    }, 15000);
+    const onVisibility = () => {
+      if (!document.hidden) loadRequests();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   // Select Tutor from matches

@@ -91,7 +91,8 @@ export async function authFetch(pathOrUrl: string, init: RequestInit = {}): Prom
     response = await doFetch(token);
   }
 
-  if (TRANSIENT_STATUSES.has(response.status)) {
+  const isGetMethod = (init.method || 'GET').toUpperCase() === 'GET';
+  if (TRANSIENT_STATUSES.has(response.status) || (isGetMethod && response.status === 500)) {
     await new Promise((r) => setTimeout(r, 700));
     response = await doFetch(token);
   }

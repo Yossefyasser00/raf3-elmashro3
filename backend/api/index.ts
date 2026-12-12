@@ -6,7 +6,7 @@ import express, { Express } from 'express';
 import { ExpressAdapter } from '@nestjs/platform-express';
 
 let serverInstance: Express | null = null;
-let initError: any = null;
+let bootstrapPromise: Promise<Express> | null = null;
 
 async function bootstrap(): Promise<Express> {
   const server = express();
@@ -72,7 +72,13 @@ async function bootstrap(): Promise<Express> {
 export default async function handler(req: any, res: any) {
   try {
     if (!serverInstance) {
-      serverInstance = await bootstrap();
+      if (!bootstrapPromise) {
+        bootstrapPromise = bootstrap().catch((err) => {
+          bootstrapPromise = null;
+          throw err;
+        });
+      }
+      serverInstance = await bootstrapPromise;
     }
     if (req.url) {
       // Fix duplicate /api/v1 prefixes if frontend passed baseUrl with /api/v1
