@@ -80,14 +80,9 @@ export default function RegisterPage() {
           عاود للرئيسية
         </a>
 
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-gradient-to-br from-lilac to-lilac/60 text-3xl shadow-md">
-            ✨
-          </div>
-          <div>
-            <h1 className="text-3xl font-black text-ink">حساب جديد</h1>
-            <p className="text-sm text-ink/50 dark:text-slate-300">أهلاً بيك في فك زنقة — خلينا نبني ملفك.</p>
-          </div>
+        <div className="mb-8">
+          <h1 className="text-3xl font-black text-ink dark:text-slate-100">حساب جديد</h1>
+          <p className="text-sm text-ink/50 dark:text-slate-300">أهلاً بيك في فك زنقة — خلينا نبني ملفك.</p>
         </div>
 
         <form
